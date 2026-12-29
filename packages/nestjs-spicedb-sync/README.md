@@ -19,8 +19,10 @@ It works on its own. To check permissions in NestJS, add [`nestjs-spicedb`](http
 ## Install
 
 ```bash
-npm install nestjs-spicedb-sync @nestjs/typeorm typeorm
+npm install nestjs-spicedb-sync @nestjs/typeorm typeorm pg
 ```
+
+`pg` is the Postgres driver. For another database, install the [driver that TypeORM needs](https://typeorm.io/docs/getting-started#installation) instead.
 
 Needs NestJS 12, Node 22.13 or later, and TypeORM 0.3.20 or later or 1.x. The package is ESM only.
 
