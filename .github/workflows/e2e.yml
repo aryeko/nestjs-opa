@@ -16,9 +16,20 @@ jobs:
           version: 8
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
       - run: docker compose up -d --wait
         working-directory: packages/nestjs-spicedb-writer
       - run: pnpm -F @arye/nestjs-spicedb-writer e2e
+      - name: Test the Rego policy
+        run: docker run --rm -v "$PWD/packages/nestjs-opa-rego:/rego:ro" openpolicyagent/opa:1.22.4-static test /rego/policy /rego/test
+      - name: Validate the SpiceDB schema
+        run: docker run --rm -v "$PWD/examples/smarthome-api/spicedb:/spicedb:ro" authzed/zed:v1.2.1 validate /spicedb/smarthome.yaml
+      - run: pnpm -F smarthome-api bundle
+      - run: docker compose up -d --wait
+        working-directory: examples/smarthome-api
+      - run: pnpm -F smarthome-api e2e
+      - if: failure()
+        run: docker compose logs
+        working-directory: examples/smarthome-api

@@ -1,5 +1,5 @@
 import { deadlineInterceptor, v1 } from '@authzed/authzed-node';
-import type { ObjectRef } from './tuple';
+import type { ObjectRef } from './tuple.js';
 
 export interface Relationship {
   resource: ObjectRef;

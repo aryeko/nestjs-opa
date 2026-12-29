@@ -10,9 +10,9 @@ import {
   SoftRemoveEvent,
   UpdateEvent,
 } from 'typeorm';
-import { AuthzOutbox, AuthzOperation } from '../outbox.entity';
-import { supportsRowLocks } from '../locks';
-import { assertValidTuple, tupleKey, type AuthzTuple } from '../tuple';
+import { AuthzOutbox, AuthzOperation } from '../outbox.entity.js';
+import { supportsRowLocks } from '../locks.js';
+import { assertValidTuple, tupleKey, type AuthzTuple } from '../tuple.js';
 
 /**
  * Implemented by entities that grant access. Derive tuples from the entity's own

@@ -1,0 +1,3 @@
+{
+  "scoped_actions": { "camera.stream": true, "light.toggle": true }
+}

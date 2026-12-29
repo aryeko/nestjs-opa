@@ -1,13 +1,13 @@
+import { Can } from '@nestjs/authorization';
 import { Body, Controller, Post } from '@nestjs/common';
-import { Public } from '@arye/nestjs-opa-core';
-import { signJwt } from './jwt';
+import { demoRoles } from './demo-users.js';
+import { signJwt } from './jwt.js';
 
 @Controller('auth')
 export class AuthController {
   @Post('login')
-  @Public()
-  async login(@Body('sub') sub: string) {
-    const token = await signJwt({ sub: sub ?? 'user' });
-    return { token };
+  @Can.Anyone()
+  async login(@Body('sub') sub: string = 'user') {
+    return { token: await signJwt({ id: sub, roles: demoRoles[sub] ?? [] }) };
   }
 }

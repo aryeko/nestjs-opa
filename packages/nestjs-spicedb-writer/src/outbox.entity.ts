@@ -25,7 +25,7 @@ export class AuthzOutbox {
   @Column({ type: 'simple-json', nullable: true })
   caveatContext!: Record<string, unknown> | null;
 
-  @Column({ default: 'insert' })
+  @Column({ type: 'varchar', default: 'insert' })
   operation!: AuthzOperation;
 
   @CreateDateColumn()

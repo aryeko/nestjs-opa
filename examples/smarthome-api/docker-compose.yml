@@ -1,0 +1,86 @@
+# Development stack. Build the workspace and the policy bundle first; see README.md.
+services:
+  spicedb-db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: spicedb
+      POSTGRES_DB: spicedb
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', 'spicedb']
+      interval: 2s
+      retries: 30
+
+  spicedb-migrate:
+    image: authzed/spicedb:v1.58.0
+    command: ['datastore', 'migrate', 'head']
+    environment: &spicedb-env
+      SPICEDB_DATASTORE_ENGINE: postgres
+      SPICEDB_DATASTORE_CONN_URI: postgres://postgres:spicedb@spicedb-db:5432/spicedb?sslmode=disable
+      SPICEDB_GRPC_PRESHARED_KEY: ${SPICEDB_TOKEN:-dev-token}
+    depends_on:
+      spicedb-db:
+        condition: service_healthy
+
+  spicedb:
+    image: authzed/spicedb:v1.58.0
+    command: ['serve']
+    environment: *spicedb-env
+    ports:
+      - '127.0.0.1:50051:50051'
+    depends_on:
+      spicedb-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'grpc_health_probe', '-addr=localhost:50051']
+      interval: 2s
+      retries: 30
+
+  # Loads the schema and the demo relationships. Safe to run again.
+  spicedb-seed:
+    image: authzed/zed:v1.2.1
+    command: ['import', '/spicedb/smarthome.yaml']
+    environment:
+      ZED_ENDPOINT: spicedb:50051
+      ZED_TOKEN: ${SPICEDB_TOKEN:-dev-token}
+      ZED_INSECURE: 'true'
+    volumes:
+      - ./spicedb:/spicedb:ro
+    depends_on:
+      spicedb:
+        condition: service_healthy
+
+  opa:
+    image: openpolicyagent/opa:1.22.4-static
+    command: ['run', '--server', '--addr=0.0.0.0:8181', '--set=decision_logs.console=true', '--bundle', '/bundle']
+    volumes:
+      - ../../packages/nestjs-opa-rego/dist/bundle:/bundle:ro
+    ports:
+      - '127.0.0.1:8181:8181'
+    healthcheck:
+      # The image has no shell or curl, so OPA probes itself.
+      test: ['CMD', '/opa', 'eval', '--fail', 'r := http.send({"method": "GET", "url": "http://localhost:8181/health?bundles"}); r.status_code == 200']
+      interval: 2s
+      retries: 30
+
+  api:
+    image: node:22
+    working_dir: /workspace/examples/smarthome-api
+    command: ['node', 'dist/main.js']
+    environment:
+      AUTHZ_BACKEND: external
+      OPA_URL: http://opa:8181
+      SPICEDB_ENDPOINT: spicedb:50051
+      SPICEDB_TOKEN: ${SPICEDB_TOKEN:-dev-token}
+    volumes:
+      - ../..:/workspace:ro
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      opa:
+        condition: service_healthy
+      spicedb-seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:3000/ping']
+      interval: 2s
+      retries: 30

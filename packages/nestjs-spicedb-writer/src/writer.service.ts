@@ -1,8 +1,8 @@
 import { Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
-import { AuthzOutbox } from './outbox.entity';
-import { RelationshipRejectedError, type Relationship, type SpiceDbClient } from './spicedb.client';
-import { parseObject, parseSubject, tupleKey } from './tuple';
+import { AuthzOutbox } from './outbox.entity.js';
+import { RelationshipRejectedError, type Relationship, type SpiceDbClient } from './spicedb.client.js';
+import { parseObject, parseSubject, tupleKey } from './tuple.js';
 
 export interface WriterOptions {
   /** Pause between runs. Defaults to `AUTHZ_WRITER_INTERVAL_MS`, or 10000. */

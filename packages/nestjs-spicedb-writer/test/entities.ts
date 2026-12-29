@@ -1,5 +1,5 @@
 import { Column, DeleteDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
-import type { AuthzTuplable, AuthzTuple } from '../src';
+import type { AuthzTuplable, AuthzTuple } from '../src/index.js';
 
 @Entity()
 export class Membership implements AuthzTuplable {
