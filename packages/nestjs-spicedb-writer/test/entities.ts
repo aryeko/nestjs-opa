@@ -1,4 +1,4 @@
-import { Column, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, DeleteDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
 import type { AuthzTuplable, AuthzTuple } from '../src';
 
 @Entity()
@@ -60,6 +60,9 @@ export class Home {
   @PrimaryColumn()
   id!: string;
 
+  @OneToMany(() => Device, device => device.home, { cascade: true })
+  devices!: Device[];
+
   constructor(id: string) {
     this.id = id;
   }
@@ -73,13 +76,13 @@ export class Device implements AuthzTuplable {
   @Column()
   homeId!: string;
 
-  @ManyToOne(() => Home)
+  @ManyToOne(() => Home, home => home.devices)
   @JoinColumn({ name: 'homeId' })
-  home!: Home;
+  home?: Home;
 
-  constructor(id: string, home: Home) {
+  constructor(id: string, home?: Home) {
     this.id = id;
-    this.home = home;
+    if (home) this.home = home;
   }
 
   authzTuples(): AuthzTuple[] {

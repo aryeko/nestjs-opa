@@ -112,4 +112,8 @@ describe('SpiceDbWriterService', () => {
     await service.onModuleDestroy();
     expect(write).toHaveBeenCalledTimes(2);
   });
+
+  it('refuses an interval that would never pause', () => {
+    for (const intervalMs of [0, NaN]) expect(() => writer({ intervalMs })).toThrow('positive number');
+  });
 });

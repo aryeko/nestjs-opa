@@ -41,6 +41,7 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
     options: WriterOptions = {},
   ) {
     this.intervalMs = options.intervalMs ?? parseInt(process.env.AUTHZ_WRITER_INTERVAL_MS ?? '10000', 10);
+    if (!(this.intervalMs > 0)) throw new Error('The SpiceDB writer interval must be a positive number of milliseconds');
     this.batchSize = options.batchSize ?? 500;
     this.maxAttempts = options.maxAttempts ?? 10;
   }

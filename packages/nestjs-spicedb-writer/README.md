@@ -40,10 +40,10 @@ Use only the entity's own columns there, because relations may not be loaded. Ca
 
 ## What is synced
 
-`save()`, `remove()`, `softRemove()`, `recover()` and inserts are tracked. When an entity changes, relationships it no longer grants are deleted and new ones are written.
+`save()`, `remove()`, `softRemove()` and `recover()` are tracked. When an entity changes, relationships it no longer grants are deleted and new ones are written.
 
-- **Refused:** `update()`, `delete()`, `softDelete()`, `restore()` and query builder writes throw for these entities, because TypeORM doesn't say which rows they change.
-- **Not seen:** raw SQL and database-level `ON DELETE CASCADE`. Remove those entities through TypeORM.
+- **Refused:** `insert()`, `upsert()`, `update()`, `delete()`, `softDelete()`, `restore()` and query builder writes throw for these entities, because TypeORM doesn't say which rows they change. So does `save()` with `transaction: false`. If you catch the error inside your own transaction, roll it back.
+- **Not seen:** raw SQL, `clear()` and database-level `ON DELETE CASCADE`. Remove those entities through TypeORM.
 - **Not backfilled:** rows that existed before you added the writer. Import them yourself.
 
 Let only one row grant each relationship. If two rows grant the same one, removing either revokes it.

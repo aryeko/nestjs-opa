@@ -4,6 +4,7 @@ import {
   EntitySubscriberInterface,
   EventSubscriber,
   InsertEvent,
+  QueryRunner,
   RecoverEvent,
   RemoveEvent,
   SoftRemoveEvent,
@@ -33,14 +34,22 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
     return Object;
   }
 
-  async afterInsert({ manager, metadata, entity }: InsertEvent<object>) {
-    if (!grantsAccess(metadata)) return;
-    await this.enqueue(manager, diff([], tuplesOf(metadata, manager.merge(metadata.target, metadata.create(), entity))));
+  async beforeInsert({ queryRunner, metadata }: InsertEvent<object>) {
+    if (grantsAccess(metadata)) assertTransaction(queryRunner, metadata, 'insert');
   }
 
-  async beforeUpdate({ manager, metadata, entity, databaseEntity }: UpdateEvent<object>) {
+  async afterInsert({ manager, metadata, entity, entityId }: InsertEvent<object>) {
+    if (!grantsAccess(metadata)) return;
+    // Only save() passes the id. Query builder inserts include upserts and ON CONFLICT DO NOTHING,
+    // which look the same here but may have changed an existing row, or nothing.
+    if (entityId === undefined) throw unsupported(metadata, 'insert');
+    await this.enqueue(manager, diff([], await storedTuples(manager, metadata, entity)));
+  }
+
+  async beforeUpdate({ queryRunner, manager, metadata, entity, databaseEntity }: UpdateEvent<object>) {
     if (!grantsAccess(metadata)) return;
     if (!entity || !databaseEntity) throw unsupported(metadata, 'update');
+    assertTransaction(queryRunner, metadata, 'update');
     this.previous.set(entity, await storedTuples(manager, metadata, databaseEntity));
   }
 
@@ -52,9 +61,10 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
     this.previous.delete(entity);
   }
 
-  async beforeRemove({ manager, metadata, databaseEntity }: RemoveEvent<object>) {
+  async beforeRemove({ queryRunner, manager, metadata, databaseEntity }: RemoveEvent<object>) {
     if (!grantsAccess(metadata)) return;
     if (!databaseEntity) throw unsupported(metadata, 'delete');
+    assertTransaction(queryRunner, metadata, 'delete');
     await this.enqueue(manager, diff(await storedTuples(manager, metadata, databaseEntity), []));
   }
 
@@ -62,8 +72,10 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
     await this.beforeRemove(event);
   }
 
-  async beforeRecover({ metadata, databaseEntity }: RecoverEvent<object>) {
-    if (grantsAccess(metadata) && !databaseEntity) throw unsupported(metadata, 'restore');
+  async beforeRecover({ queryRunner, metadata, databaseEntity }: RecoverEvent<object>) {
+    if (!grantsAccess(metadata)) return;
+    if (!databaseEntity) throw unsupported(metadata, 'restore');
+    assertTransaction(queryRunner, metadata, 'restore');
   }
 
   async afterRecover({ manager, metadata, databaseEntity }: RecoverEvent<object>) {
@@ -138,10 +150,15 @@ function diff(before: AuthzTuple[], after: AuthzTuple[]): Change[] {
   ];
 }
 
+/** Without a transaction, the row could be saved and its outbox entry lost. */
+function assertTransaction(queryRunner: QueryRunner, metadata: EntityMetadata, method: string): void {
+  if (!queryRunner.isTransactionActive) throw unsupported(metadata, method);
+}
+
 /** TypeORM does not say which rows these change, so SpiceDB would silently keep stale access. */
 function unsupported({ targetName }: EntityMetadata, method: string): Error {
   return new Error(
     `${targetName} grants access, so ${method}() and query builder writes cannot be synced to SpiceDB. ` +
-      'Load the entities and use save(), remove(), softRemove() or recover().',
+      'Use save(), remove(), softRemove() or recover() on loaded or new entities, in a transaction (the default).',
   );
 }

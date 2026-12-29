@@ -123,21 +123,36 @@ describe('AuthzOutboxSubscriber', () => {
     expect(await changes()).toEqual(['delete device:d#home@home:a -', 'insert device:d#home@home:b -']);
   });
 
-  it('records query builder inserts', async () => {
-    await db.getRepository(Membership).insert([{ ...guest }, { ...guest, userId: 'eve' }]);
-    expect((await changes()).sort()).toEqual([
-      'insert home:a#guest@user:bob 2026-01-01',
-      'insert home:a#guest@user:eve 2026-01-01',
-    ]);
+  it('refuses inserts outside save(), which may be upserts', async () => {
+    await add({ role: 'owner' });
+    await changes();
+    const repo = db.getRepository(Membership);
+    const eve = { ...guest, userId: 'eve' };
+    const ignoring = (manager = db.manager) =>
+      manager.createQueryBuilder().insert().into(Membership).values({ id: 1, ...eve }).orIgnore().execute();
+    await expect(repo.insert(eve)).rejects.toThrow('Use save()');
+    await expect(repo.upsert({ id: 1, ...guest }, ['id'])).rejects.toThrow('Use save()');
+    await expect(ignoring()).rejects.toThrow('Use save()');
+    await expect(db.transaction(m => m.upsert(Membership, { id: 1, ...guest }, ['id']))).rejects.toThrow('Use save()');
+    await expect(db.transaction(ignoring)).rejects.toThrow('Use save()');
+    await expect(repo.save(eve, { transaction: false })).rejects.toThrow('Use save()');
+    expect(await repo.find()).toMatchObject([{ userId: 'bob', role: 'owner' }]);
+    expect(await changes()).toEqual([]);
+  });
+
+  it('uses the stored row for a child saved through its parent', async () => {
+    const home = Object.assign(new Home('a'), { devices: [new Device('d')] });
+    await db.manager.save(home);
+    expect(await changes()).toEqual(['insert device:d#home@home:a -']);
   });
 
   it('refuses writes it cannot track', async () => {
     await add();
     await changes();
     const repo = db.getRepository(Membership);
-    await expect(repo.update(1, { role: 'owner' })).rejects.toThrow('use save()');
-    await expect(repo.delete(1)).rejects.toThrow('use save()');
-    await expect(repo.softDelete(1)).rejects.toThrow('use save()');
+    await expect(repo.update(1, { role: 'owner' })).rejects.toThrow('Use save()');
+    await expect(repo.delete(1)).rejects.toThrow('Use save()');
+    await expect(repo.softDelete(1)).rejects.toThrow('Use save()');
     expect(await repo.findOneByOrFail({ id: 1 })).toMatchObject({ role: 'guest' });
     expect(await changes()).toEqual([]);
   });
