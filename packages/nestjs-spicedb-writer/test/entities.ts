@@ -37,6 +37,16 @@ export class Membership implements AuthzTuplable {
 }
 
 @Entity()
+export class Badge implements AuthzTuplable {
+  @PrimaryColumn()
+  userId!: string;
+
+  authzTuples = (): AuthzTuple[] => [
+    { object: 'home:a', relation: 'resident', subject: `user:${this.userId}` },
+  ];
+}
+
+@Entity()
 export class Note {
   @PrimaryGeneratedColumn()
   id!: number;

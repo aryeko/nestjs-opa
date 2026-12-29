@@ -88,8 +88,16 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
   }
 }
 
-function grantsAccess({ target }: EntityMetadata): boolean {
-  return typeof target === 'function' && typeof target.prototype?.authzTuples === 'function';
+const accessEntities = new WeakMap<EntityMetadata, boolean>();
+
+/** Asks an instance, not the prototype, because `authzTuples` may be a class field. */
+function grantsAccess(metadata: EntityMetadata): boolean {
+  let grants = accessEntities.get(metadata);
+  if (grants === undefined) {
+    grants = typeof (metadata.create() as Partial<AuthzTuplable>).authzTuples === 'function';
+    accessEntities.set(metadata, grants);
+  }
+  return grants;
 }
 
 /** A soft-deleted entity grants nothing. */

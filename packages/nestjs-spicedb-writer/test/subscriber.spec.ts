@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
 import { AuthzOutbox, AuthzOutboxSubscriber } from '../src';
-import { Device, Home, Membership, Note } from './entities';
+import { Badge, Device, Home, Membership, Note } from './entities';
 
 describe('AuthzOutboxSubscriber', () => {
   let db: DataSource;
@@ -8,7 +8,7 @@ describe('AuthzOutboxSubscriber', () => {
   beforeEach(async () => {
     db = await new DataSource({
       type: 'sqljs',
-      entities: [Device, Home, Membership, Note, AuthzOutbox],
+      entities: [Badge, Device, Home, Membership, Note, AuthzOutbox],
       subscribers: [AuthzOutboxSubscriber],
       synchronize: true,
     }).initialize();
@@ -33,6 +33,16 @@ describe('AuthzOutboxSubscriber', () => {
     await add();
     expect(await changes()).toEqual(['insert home:a#guest@user:bob 2026-01-01']);
     expect(await db.manager.findOneBy(AuthzOutbox, {})).toMatchObject({ caveatName: 'before' });
+  });
+
+  it('supports authzTuples as a class field', async () => {
+    const badge = await db.manager.save(db.manager.create(Badge, { userId: 'bob' }));
+    await db.manager.remove(badge);
+    expect(await changes()).toEqual([
+      'insert home:a#resident@user:bob -',
+      'delete home:a#resident@user:bob -',
+    ]);
+    await expect(db.manager.delete(Badge, { userId: 'bob' })).rejects.toThrow('cannot be synced');
   });
 
   it('replaces the relationship when the role changes', async () => {
