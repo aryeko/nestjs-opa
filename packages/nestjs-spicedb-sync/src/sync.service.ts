@@ -57,7 +57,8 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
     options: SyncOptions = {},
   ) {
     this.intervalMs = options.intervalMs ?? parseInt(process.env.SPICEDB_SYNC_INTERVAL_MS ?? '10000', 10);
-    if (!(this.intervalMs > 0)) throw new Error('The SpiceDB writer interval must be a positive number of milliseconds');
+    if (!(this.intervalMs > 0))
+      throw new Error('The SpiceDB writer interval must be a positive number of milliseconds');
     this.batchSize = options.batchSize ?? 500;
     this.maxAttempts = options.maxAttempts ?? 10;
   }
@@ -82,7 +83,7 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
   private schedule() {
     if (this.stopped) return;
     this.timer = setTimeout(async () => {
-      await this.flush().catch(err => this.logFailure(err));
+      await this.flush().catch((err) => this.logFailure(err));
       this.schedule();
     }, this.intervalMs);
   }
@@ -110,7 +111,7 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
     while (this.woken && !this.failing && !this.stopped) {
       while (this.running) await this.running.catch(() => undefined);
       try {
-        if (!(await this.run(false))) await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
+        if (!(await this.run(false))) await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
       } catch (err) {
         this.logFailure(err);
       }
@@ -118,7 +119,10 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
   }
 
   private logFailure(err: unknown) {
-    this.logger.error('Could not sync relationships to SpiceDB; will retry', err instanceof Error ? err.stack : String(err));
+    this.logger.error(
+      'Could not sync relationships to SpiceDB; will retry',
+      err instanceof Error ? err.stack : String(err),
+    );
   }
 
   /** Returns false if another app instance is writing. */
@@ -126,7 +130,7 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
     this.woken = false;
     const run = this.drain(retryRejected)
       .then(
-        done => {
+        (done) => {
           this.failing = false;
           // Another app instance is writing, and may be past the new rows.
           if (!done) this.woken = true;
@@ -134,7 +138,7 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
           if (this.woken && this.stopListening) this.wake();
           return done;
         },
-        err => {
+        (err) => {
           this.failing = true;
           throw err;
         },
@@ -169,7 +173,7 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
    * Returns undefined if another app instance is writing.
    */
   private flushBatch(after: number, retryRejected: boolean): Promise<{ next?: number } | undefined> {
-    return this.dataSource.transaction(async manager => {
+    return this.dataSource.transaction(async (manager) => {
       if (!(await this.lockOutbox(manager))) return undefined;
       const rows = await manager.find(AuthzOutbox, {
         where: {
@@ -216,8 +220,8 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
       ],
     });
     if (!rejected.length) return;
-    const applied = new Map(rows.filter(r => r.processedAt).map(r => [tupleKey(r), r]));
-    const superseded = rejected.filter(r => r.id < (applied.get(tupleKey(r))?.id ?? 0));
+    const applied = new Map(rows.filter((r) => r.processedAt).map((r) => [tupleKey(r), r]));
+    const superseded = rejected.filter((r) => r.id < (applied.get(tupleKey(r))?.id ?? 0));
     for (const row of superseded) row.processedAt = new Date();
     await manager.save(superseded);
   }
@@ -241,7 +245,7 @@ export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestr
   }
 
   private async write(groups: AuthzOutbox[][]) {
-    await this.client.writeRelationships(groups.map(group => rowToRelationship(group[group.length - 1])));
+    await this.client.writeRelationships(groups.map((group) => rowToRelationship(group[group.length - 1])));
     const now = new Date();
     for (const row of groups.flat()) row.processedAt = now;
   }

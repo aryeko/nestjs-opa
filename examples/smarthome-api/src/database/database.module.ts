@@ -22,7 +22,7 @@ export class DatabaseModule {
       imports: [
         TypeOrmModule.forRootAsync({
           useFactory: () => databaseOptions(env),
-          dataSourceFactory: async options => {
+          dataSourceFactory: async (options) => {
             const db = await new DataSource(options!).initialize();
             if (!env.DATABASE_URL) await seed(db);
             return db;

@@ -1,4 +1,7 @@
 packages:
-  - "packages/*"
-  - "examples/*"
-  - "bench/*"
+  - 'packages/*'
+  - 'examples/*'
+
+# Its install script only checks a version range.
+allowBuilds:
+  protobufjs: false

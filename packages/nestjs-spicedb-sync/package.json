@@ -1,7 +1,37 @@
 {
   "name": "nestjs-spicedb-sync",
   "version": "0.0.0",
+  "description": "Keeps SpiceDB relationships in step with your TypeORM entities, through a transactional outbox",
+  "keywords": [
+    "nestjs",
+    "authorization",
+    "spicedb",
+    "zanzibar",
+    "typeorm",
+    "outbox",
+    "rebac"
+  ],
+  "homepage": "https://github.com/aryeko/nestjs-spicedb/tree/main/packages/nestjs-spicedb-sync#readme",
+  "bugs": "https://github.com/aryeko/nestjs-spicedb/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aryeko/nestjs-spicedb.git",
+    "directory": "packages/nestjs-spicedb-sync"
+  },
+  "license": "MIT",
   "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src test && tsc -p tsconfig.json",
@@ -11,6 +41,10 @@
   "dependencies": {
     "@authzed/authzed-node": "^1.6.1"
   },
+  "peerDependencies": {
+    "@nestjs/common": "^12.0.0",
+    "typeorm": "^0.3.20 || ^1.0.0"
+  },
   "devDependencies": {
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
@@ -18,23 +52,12 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "sql.js": "^1.17.0",
-    "typeorm": "^0.3.26"
+    "typeorm": "^1.1.4"
   },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist"
-  ],
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.13.0"
   },
-  "peerDependencies": {
-    "@nestjs/common": "^12.0.0",
-    "typeorm": "^0.3.20"
+  "publishConfig": {
+    "access": "public"
   }
 }

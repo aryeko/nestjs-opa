@@ -36,7 +36,9 @@ export async function importExisting(
       total.skipped += batch.skipped;
       if (last && batch.last && isSameRow(metadata, last, batch.last)) {
         // For example a timestamp key with microseconds, which JavaScript dates cut off.
-        throw new Error(`Cannot import ${metadata.targetName}: its key loses precision when read. Try a larger batchSize`);
+        throw new Error(
+          `Cannot import ${metadata.targetName}: its key loses precision when read. Try a larger batchSize`,
+        );
       }
       last = batch.rows === batchSize ? batch.last : undefined;
     } while (last);
@@ -47,14 +49,14 @@ export async function importExisting(
 
 function findEntities(dataSource: DataSource, entities?: ImportOptions['entities']): EntityMetadata[] {
   if (entities) {
-    return entities.map(entity => {
+    return entities.map((entity) => {
       const metadata = dataSource.getMetadata(entity);
       if (!grantsAccess(metadata)) throw new Error(`${metadata.targetName} does not implement authzTuples()`);
       return metadata;
     });
   }
   return dataSource.entityMetadatas.filter(
-    metadata =>
+    (metadata) =>
       metadata.tableType !== 'view' &&
       grantsAccess(metadata) &&
       // Querying a parent also returns its children.
@@ -75,10 +77,10 @@ async function importBatch(
 ): Promise<ImportResult & { last?: object }> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await dataSource.transaction(async manager => {
+      return await dataSource.transaction(async (manager) => {
         const rows = await manager.find<object>(metadata.target, {
           where: after && rowsAfter(metadata, after),
-          order: merge(metadata.primaryColumns.map(c => c.createValueMap('ASC'))) as FindOptionsOrder<object>,
+          order: merge(metadata.primaryColumns.map((c) => c.createValueMap('ASC'))) as FindOptionsOrder<object>,
           take: batchSize,
           loadEagerRelations: false,
           ...(supportsRowLocks(dataSource) && {
@@ -93,7 +95,7 @@ async function importBatch(
         let skipped = 0;
         for (const row of rows) {
           try {
-            changes.push(...tuplesOf(metadata, row).map(tuple => ({ tuple, operation: 'insert' as const })));
+            changes.push(...tuplesOf(metadata, row).map((tuple) => ({ tuple, operation: 'insert' as const })));
           } catch (err) {
             skipped += 1;
             const id = JSON.stringify(metadata.getEntityIdMap(row));
@@ -105,7 +107,7 @@ async function importBatch(
       });
     } catch (err) {
       if (!isLockedElsewhere(err) || attempt === LOCK_RETRIES) throw err;
-      await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
+      await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
     }
   }
 }
@@ -116,7 +118,7 @@ function isSameRow(metadata: EntityMetadata, a: object, b: object): boolean {
 
 /** Primary key greater than the row's: `a > 1 OR (a = 1 AND b > 2)`. */
 function rowsAfter({ primaryColumns, targetName }: EntityMetadata, row: object): FindOptionsWhere<object>[] {
-  const values = primaryColumns.map(column => {
+  const values = primaryColumns.map((column) => {
     const value: unknown = column.getEntityValue(row);
     if (value === undefined || value === null) {
       throw new Error(`Cannot import ${targetName}: map its key ${column.propertyPath} as a column of its own`);
@@ -135,8 +137,7 @@ type ValueMap = Record<string, unknown>;
 
 /** Combines the maps of several columns. Those of an embedded key share a nested object. */
 function merge(maps: ValueMap[]): ValueMap {
-  const isMap = (value: unknown): value is ValueMap =>
-    !!value && Object.getPrototypeOf(value) === Object.prototype;
+  const isMap = (value: unknown): value is ValueMap => !!value && Object.getPrototypeOf(value) === Object.prototype;
   const result: ValueMap = {};
   for (const map of maps) {
     for (const [key, value] of Object.entries(map)) {

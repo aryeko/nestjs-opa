@@ -22,7 +22,7 @@ export class SpiceDbSyncModule {
           provide: SpiceDbSyncService,
           inject: [DataSource],
           useFactory: (dataSource: DataSource) => {
-            if (!dataSource.subscribers.some(s => s instanceof AuthzOutboxSubscriber)) {
+            if (!dataSource.subscribers.some((s) => s instanceof AuthzOutboxSubscriber)) {
               dataSource.subscribers.push(new AuthzOutboxSubscriber());
             }
             const client = 'writeRelationships' in spicedb ? spicedb : new AuthzedClient(spicedb);

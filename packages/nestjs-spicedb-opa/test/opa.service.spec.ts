@@ -18,7 +18,7 @@ describe('OpaService', () => {
   beforeAll(async () => {
     server = createServer((req, res) => {
       let body = '';
-      req.on('data', chunk => (body += chunk));
+      req.on('data', (chunk) => (body += chunk));
       req.on('end', () => {
         requests.push({ path: req.url, auth: req.headers.authorization, body: JSON.parse(body) });
         setTimeout(() => {
@@ -27,7 +27,7 @@ describe('OpaService', () => {
         }, delayMs).unref();
       });
     });
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 
@@ -40,7 +40,7 @@ describe('OpaService', () => {
 
   afterAll(async () => {
     server.closeAllConnections();
-    await new Promise(resolve => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
   });
 
   it('posts the input to the policy path and allows', async () => {
@@ -53,7 +53,7 @@ describe('OpaService', () => {
     ]);
   });
 
-  it.each([{ allow: false }, { allow: 'yes' }, {}, true])('denies on %j', async result => {
+  it.each([{ allow: false }, { allow: 'yes' }, {}, true])('denies on %j', async (result) => {
     response.body = { result };
     await expect(new OpaService({ url }).allows(input)).resolves.toBe(false);
   });
@@ -69,9 +69,7 @@ describe('OpaService', () => {
   it('throws 503 after timeoutMs', async () => {
     delayMs = 2000;
     const started = Date.now();
-    await expect(new OpaService({ url, timeoutMs: 50 }).allows(input)).rejects.toThrow(
-      ServiceUnavailableException,
-    );
+    await expect(new OpaService({ url, timeoutMs: 50 }).allows(input)).rejects.toThrow(ServiceUnavailableException);
     expect(Date.now() - started).toBeLessThan(1000);
   });
 

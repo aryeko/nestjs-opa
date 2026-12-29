@@ -12,7 +12,7 @@ export function markPending(queryRunner: QueryRunner | undefined): void {
 export function transactionEnded(queryRunner: QueryRunner, committed: boolean): void {
   // Still active after an inner transaction, whose changes only count once the outer one commits.
   if (queryRunner.isTransactionActive || !pending.delete(queryRunner) || !committed) return;
-  listeners.get(queryRunner.connection)?.forEach(listener => listener());
+  listeners.get(queryRunner.connection)?.forEach((listener) => listener());
 }
 
 /** Calls the listener after each commit that added to the outbox. Returns how to stop. */

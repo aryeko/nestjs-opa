@@ -74,7 +74,9 @@ describe('importExisting', () => {
 
   beforeEach(async () => {
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    vi.spyOn(Logger.prototype, 'error').mockReset().mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error')
+      .mockReset()
+      .mockImplementation(() => undefined);
     db = await new DataSource({
       type: 'sqljs',
       entities: [Badge, Device, Home, Membership, Note, Seat, Slot, Reading, Pet, Dog, AuthzOutbox],
@@ -87,39 +89,34 @@ describe('importExisting', () => {
 
   const outbox = async () =>
     (await db.manager.find(AuthzOutbox, { order: { id: 'ASC' } })).map(
-      r => `${r.operation} ${r.object}#${r.relation}@${r.subject}`,
+      (r) => `${r.operation} ${r.object}#${r.relation}@${r.subject}`,
     );
   const member = (userId: string, extra = {}) => ({ homeId: 'a', userId, role: 'guest', ...extra });
 
   it('records what every row grants, with caveats, except soft-deleted rows', async () => {
-    await db.manager.insert(Membership, [
-      member('bob', { until: '2027' }),
-      member('gone', { deletedAt: new Date() }),
-    ]);
+    await db.manager.insert(Membership, [member('bob', { until: '2027' }), member('gone', { deletedAt: new Date() })]);
     await db.manager.insert(Badge, { userId: 'eve' });
     await db.manager.insert(Note, { text: 'x' });
     await expect(writer.importExisting()).resolves.toEqual({ rows: 2, relationships: 2, skipped: 0 });
-    expect((await outbox()).sort()).toEqual([
-      'insert home:a#guest@user:bob',
-      'insert home:a#resident@user:eve',
-    ]);
+    expect((await outbox()).sort()).toEqual(['insert home:a#guest@user:bob', 'insert home:a#resident@user:eve']);
     expect(await db.manager.findOneBy(AuthzOutbox, { subject: 'user:bob' })).toMatchObject({
-      caveatName: 'before', caveatContext: { until: '2027' },
+      caveatName: 'before',
+      caveatContext: { until: '2027' },
     });
   });
 
-  it.each([1, 2, 3, 4, 5, 6])('reads each row once in batches of %i, also with a composite key', async batchSize => {
-    const seats = ['a', 'b'].flatMap(room => [1, 2, 10].map(number => ({ room, number })));
+  it.each([1, 2, 3, 4, 5, 6])('reads each row once in batches of %i, also with a composite key', async (batchSize) => {
+    const seats = ['a', 'b'].flatMap((room) => [1, 2, 10].map((number) => ({ room, number })));
     await db.manager.insert(Seat, [...seats].reverse());
     await expect(writer.importExisting({ batchSize })).resolves.toMatchObject({ rows: 6 });
-    expect(await outbox()).toEqual(seats.map(s => `insert room:${s.room}#guest@user:${s.number}`));
+    expect(await outbox()).toEqual(seats.map((s) => `insert room:${s.room}#guest@user:${s.number}`));
   });
 
   it('reads each row once with an embedded composite key', async () => {
-    const keys = ['a', 'b'].flatMap(room => [1, 2].map(number => ({ room, number })));
+    const keys = ['a', 'b'].flatMap((room) => [1, 2].map((number) => ({ room, number })));
     for (const key of keys) await db.manager.insert(Slot, { key });
     await expect(writer.importExisting({ batchSize: 1 })).resolves.toMatchObject({ rows: 4 });
-    expect(await outbox()).toEqual(keys.map(k => `insert slot:${k.room}#guest@user:${k.number}`));
+    expect(await outbox()).toEqual(keys.map((k) => `insert slot:${k.room}#guest@user:${k.number}`));
   });
 
   it('stops instead of reading the same rows forever', async () => {

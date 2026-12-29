@@ -1,0 +1,29 @@
+services:
+  spicedb:
+    image: authzed/spicedb:v1.58.0
+    # Keeps relationships in memory, so they are lost when it stops.
+    command: ['serve', '--datastore-bootstrap-files=/spicedb.yaml']
+    environment:
+      SPICEDB_GRPC_PRESHARED_KEY: dev-token
+      # Read changes at once. By default, answers may be a few seconds old.
+      SPICEDB_DATASTORE_REVISION_QUANTIZATION_INTERVAL: 0s
+    volumes:
+      - ./spicedb.yaml:/spicedb.yaml:ro
+    ports:
+      - '127.0.0.1:50051:50051'
+    healthcheck:
+      test: ['CMD', 'grpc_health_probe', '-addr=localhost:50051']
+      interval: 2s
+      retries: 30
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '127.0.0.1:5432:5432'
+    healthcheck:
+      # Over TCP, which only answers once the first-run setup is done.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 2s
+      retries: 30
