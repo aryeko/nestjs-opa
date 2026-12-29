@@ -70,13 +70,14 @@ The app can keep running and writing meanwhile. Rows are read in batches and go 
 
 | Option | Default | |
 |---|---|---|
-| `intervalMs` | `AUTHZ_WRITER_INTERVAL_MS`, or 10000 | Pause between runs, so also roughly how long a revoked grant can last |
+| `intervalMs` | `AUTHZ_WRITER_INTERVAL_MS`, or 10000 | Pause between retries |
 | `batchSize` | 500 | Changes per request |
 | `maxAttempts` | 10 | Tries before a rejected change is set aside |
 
+- **Speed:** changes are sent right after the transaction commits, without holding it up. That needs Postgres, MySQL, MariaDB or CockroachDB. With other databases, and for changes that couldn't be delivered, the writer runs every `intervalMs`.
 - **Order:** changes to a relationship are applied in the order they were made. With Postgres, several app instances can run the writer safely. With other databases, run it in one instance.
-- **Outages:** while SpiceDB is unreachable, everything stays pending.
-- **Rejections:** a change that SpiceDB rejects, such as an unknown relation, doesn't block the others. After `maxAttempts` it gets `failedAt` and `lastError`, and an error is logged. A rejected delete means that access is still in place, so alert on rows with `failedAt`. To retry one, clear `failedAt`.
+- **Outages:** while SpiceDB is unreachable, everything stays pending and is tried again every `intervalMs`.
+- **Rejections:** a change that SpiceDB rejects, such as an unknown relation, doesn't block the others. It is tried again every `intervalMs`, and after `maxAttempts` it gets `failedAt` and `lastError`, and an error is logged. A rejected delete means that access is still in place, so alert on rows with `failedAt`. To retry one, clear `failedAt`.
 - **Cleanup:** processed rows are kept. Delete old ones on your own schedule.
 
 ## Tests

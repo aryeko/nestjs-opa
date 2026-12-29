@@ -1,4 +1,5 @@
 import type { EntityManager, EntityMetadata } from 'typeorm';
+import { markPending } from './commits.js';
 import { AuthzOutbox, type AuthzOperation } from './outbox.entity.js';
 import { assertValidTuple, type AuthzTuple } from './tuple.js';
 
@@ -47,4 +48,5 @@ export async function enqueue(manager: EntityManager, changes: Change[]): Promis
     }),
   );
   await repo.save(rows);
+  markPending(manager.queryRunner);
 }

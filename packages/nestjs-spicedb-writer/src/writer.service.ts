@@ -1,18 +1,25 @@
 import { Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, MoreThan, Not } from 'typeorm';
+import { onOutboxCommit } from './commits.js';
 import { importExisting, type ImportOptions, type ImportResult } from './importer.js';
+import { supportsRowLocks } from './locks.js';
 import { AuthzOutbox } from './outbox.entity.js';
 import { RelationshipRejectedError, type Relationship, type SpiceDbClient } from './spicedb.client.js';
 import { parseObject, parseSubject, tupleKey } from './tuple.js';
 
 export interface WriterOptions {
-  /** Pause between runs. Defaults to `AUTHZ_WRITER_INTERVAL_MS`, or 10000. */
+  /**
+   * Pause between retries, also of changes that no commit announced. Defaults to
+   * `AUTHZ_WRITER_INTERVAL_MS`, or 10000.
+   */
   intervalMs?: number;
   /** Outbox rows per run of the query. SpiceDB accepts at most 1000 by default. Defaults to 500. */
   batchSize?: number;
   /** How often to try a change that SpiceDB rejects before setting it aside. Defaults to 10. */
   maxAttempts?: number;
 }
+
+const LOCK_RETRY_MS = 50;
 
 export function rowToRelationship(row: AuthzOutbox): Relationship {
   return {
@@ -33,7 +40,15 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
   private readonly batchSize: number;
   private readonly maxAttempts: number;
   private timer?: NodeJS.Timeout;
-  private running?: Promise<void>;
+  private stopListening?: () => void;
+  /** The run in progress. There is at most one. */
+  private running?: Promise<unknown>;
+  private queuedFlush?: Promise<void>;
+  private delivering?: Promise<void>;
+  /** Whether a commit added changes that no run has looked for yet. */
+  private woken = false;
+  /** Whether the last run failed. Commits then wait for the next interval, so an outage isn't hammered. */
+  private failing = false;
   private stopped = false;
 
   constructor(
@@ -48,32 +63,85 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
   }
 
   onApplicationBootstrap() {
+    // Other databases may share one connection, where this would run into the app's own transactions.
+    if (supportsRowLocks(this.dataSource)) {
+      this.stopListening = onOutboxCommit(this.dataSource, () => this.wake());
+      this.wake(); // for what was left when the app last stopped
+    }
     this.schedule();
   }
 
   async onModuleDestroy() {
     this.stopped = true;
+    this.stopListening?.();
     clearTimeout(this.timer);
-    await this.running?.catch(() => undefined);
+    await Promise.allSettled([this.running, this.queuedFlush, this.delivering]);
     this.client.close?.();
   }
 
   private schedule() {
     if (this.stopped) return;
     this.timer = setTimeout(async () => {
-      try {
-        await this.flush();
-      } catch (err) {
-        this.logger.error('Could not sync relationships to SpiceDB; will retry', err instanceof Error ? err.stack : String(err));
-      }
+      await this.flush().catch(err => this.logFailure(err));
       this.schedule();
     }, this.intervalMs);
   }
 
-  /** Applies all pending rows. Calls that overlap share one run. */
+  /** Applies all pending rows, also those that SpiceDB rejected before. Overlapping calls share one run. */
   flush(): Promise<void> {
-    this.running ??= this.drain().finally(() => (this.running = undefined));
-    return this.running;
+    // Not the run in progress: it may be past the rows that the caller just added.
+    this.queuedFlush ??= (async () => {
+      do await this.running?.catch(() => undefined);
+      while (this.running);
+      this.queuedFlush = undefined;
+      await this.run(true);
+    })();
+    return this.queuedFlush;
+  }
+
+  /** Delivers new changes soon after a commit, without holding it up. */
+  private wake() {
+    this.woken = true;
+    if (this.failing || this.stopped) return;
+    this.delivering ??= this.deliver().finally(() => (this.delivering = undefined));
+  }
+
+  private async deliver(): Promise<void> {
+    while (this.woken && !this.failing && !this.stopped) {
+      while (this.running) await this.running.catch(() => undefined);
+      try {
+        if (!(await this.run(false))) await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
+      } catch (err) {
+        this.logFailure(err);
+      }
+    }
+  }
+
+  private logFailure(err: unknown) {
+    this.logger.error('Could not sync relationships to SpiceDB; will retry', err instanceof Error ? err.stack : String(err));
+  }
+
+  /** Returns false if another app instance is writing. */
+  private run(retryRejected: boolean): Promise<boolean> {
+    this.woken = false;
+    const run = this.drain(retryRejected)
+      .then(
+        done => {
+          this.failing = false;
+          // Another app instance is writing, and may be past the new rows.
+          if (!done) this.woken = true;
+          // Also for commits during this run, which didn't wake the writer if it was failing.
+          if (this.woken && this.stopListening) this.wake();
+          return done;
+        },
+        err => {
+          this.failing = true;
+          throw err;
+        },
+      )
+      .finally(() => (this.running = undefined));
+    this.running = run;
+    return run;
   }
 
   /**
@@ -86,21 +154,34 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
     return importExisting(this.dataSource, { batchSize: this.batchSize, ...options });
   }
 
-  private async drain(): Promise<void> {
+  private async drain(retryRejected: boolean): Promise<boolean> {
     let after: number | undefined = 0;
-    while (!this.stopped && after !== undefined) after = await this.flushBatch(after);
+    while (!this.stopped && after !== undefined) {
+      const batch = await this.flushBatch(after, retryRejected);
+      if (!batch) return false;
+      after = batch.next;
+    }
+    return true;
   }
 
-  /** Applies the next rows after the given id. Returns the last id if there may be more. */
-  private flushBatch(after: number): Promise<number | undefined> {
+  /**
+   * Applies the next rows after the given id. `next` is set if there may be more.
+   * Returns undefined if another app instance is writing.
+   */
+  private flushBatch(after: number, retryRejected: boolean): Promise<{ next?: number } | undefined> {
     return this.dataSource.transaction(async manager => {
       if (!(await this.lockOutbox(manager))) return undefined;
       const rows = await manager.find(AuthzOutbox, {
-        where: { processedAt: IsNull(), failedAt: IsNull(), id: MoreThan(after) },
+        where: {
+          processedAt: IsNull(),
+          failedAt: IsNull(),
+          id: MoreThan(after),
+          ...(!retryRejected && { retryCount: 0 }),
+        },
         order: { id: 'ASC' },
         take: this.batchSize,
       });
-      if (!rows.length) return undefined;
+      if (!rows.length) return {};
 
       // Only the last change to each relationship counts, and SpiceDB allows only one per request.
       const groups = new Map<string, AuthzOutbox[]>();
@@ -111,7 +192,7 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
       await this.apply([...groups.values()]);
       await manager.save(rows);
       await this.discardSuperseded(manager, rows);
-      return rows.length === this.batchSize ? rows[rows.length - 1].id : undefined;
+      return { next: rows.length === this.batchSize ? rows[rows.length - 1].id : undefined };
     });
   }
 

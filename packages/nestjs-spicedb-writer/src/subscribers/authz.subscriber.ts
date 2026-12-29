@@ -8,8 +8,11 @@ import {
   RecoverEvent,
   RemoveEvent,
   SoftRemoveEvent,
+  TransactionCommitEvent,
+  TransactionRollbackEvent,
   UpdateEvent,
 } from 'typeorm';
+import { transactionEnded } from '../commits.js';
 import { type Change, enqueue, grantsAccess, tuplesOf } from '../grants.js';
 import { supportsRowLocks } from '../locks.js';
 import { tupleKey, type AuthzTuple } from '../tuple.js';
@@ -71,6 +74,14 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
   async afterRecover({ manager, metadata, databaseEntity }: RecoverEvent<object>) {
     if (!grantsAccess(metadata)) return;
     await enqueue(manager, diff([], await storedTuples(manager, metadata, databaseEntity)));
+  }
+
+  afterTransactionCommit({ queryRunner }: TransactionCommitEvent) {
+    transactionEnded(queryRunner, true);
+  }
+
+  afterTransactionRollback({ queryRunner }: TransactionRollbackEvent) {
+    transactionEnded(queryRunner, false);
   }
 }
 
