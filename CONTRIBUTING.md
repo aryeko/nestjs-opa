@@ -43,13 +43,19 @@ If the change affects users, run `pnpm changeset` and describe it in a sentence 
 
 ## Releasing
 
-For maintainers. The [release workflow](.github/workflows/release.yml) keeps a pull request named "chore: release" open while there are unreleased changesets. Merging it publishes the packages to npm, with provenance, and creates the GitHub releases. No npm token is stored, because npm trusts the workflow.
+For maintainers. The [release workflow](.github/workflows/release.yml) keeps a pull request named "chore: release" open while there are unreleased changesets. To release:
+
+1. Open that pull request and click "Approve workflows to run". GitHub holds back the checks on pull requests that a workflow opens.
+2. Merge it once the checks pass.
+3. Open the new run of the release workflow and approve the `npm` environment.
+
+The workflow then publishes the packages to npm, with provenance, and creates the GitHub releases. No npm token is stored, because npm trusts the workflow.
 
 If the pull request is missing, run the workflow by hand from the Actions tab. It needs:
 
 - the Actions variable `RELEASES_ENABLED` with the value `true`
 - the setting "Allow GitHub Actions to create and approve pull requests" (Actions > General)
-- a trusted publisher on npmjs.com for each package: GitHub Actions, user `aryeko`, repository `nestjs-spicedb`, workflow `release.yml`, environment `npm`, with `npm publish` allowed. In the GitHub settings, that environment can ask a maintainer to approve each publish. npm drops a new one if nothing is published within 2 days.
+- a trusted publisher on npmjs.com for each package: GitHub Actions, user `aryeko`, repository `nestjs-spicedb`, workflow `release.yml`, environment `npm`, with `npm publish` allowed. In the GitHub settings, that environment has a maintainer as required reviewer. npm drops a new one if nothing is published within 2 days.
 
 ### A new package
 
