@@ -19,3 +19,6 @@ jobs:
           node-version: 20
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
+      - run: docker compose up -d --wait
+        working-directory: packages/nestjs-spicedb-writer
+      - run: pnpm -F @arye/nestjs-spicedb-writer e2e
