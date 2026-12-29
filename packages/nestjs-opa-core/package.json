@@ -10,8 +10,9 @@
   },
   "dependencies": {
     "@nestjs/common": "^10.3.0",
-    "@styra/opa": "^1.7.10",
-    "reflect-metadata": "^0.1.13"
+    "@open-policy-agent/opa": "^2.0.0",
+    "reflect-metadata": "^0.1.13",
+    "zod": "^4.1.5"
   },
   "devDependencies": {
     "@types/jest": "^29.5.11",
