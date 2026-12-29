@@ -1,0 +1,22 @@
+# Databases for `pnpm e2e`.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '127.0.0.1:55432:5432'
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-h', '127.0.0.1']
+      interval: 1s
+      retries: 60
+
+  spicedb:
+    image: authzed/spicedb:v1.58.0
+    command: ['serve', '--datastore-engine=memory', '--grpc-preshared-key=dev-token']
+    ports:
+      - '127.0.0.1:55051:50051'
+    healthcheck:
+      test: ['CMD', 'grpc_health_probe', '-addr=localhost:50051']
+      interval: 1s
+      retries: 60

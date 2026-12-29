@@ -1,0 +1,78 @@
+import { Column, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
+import type { AuthzTuplable, AuthzTuple } from '../src';
+
+@Entity()
+export class Membership implements AuthzTuplable {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column()
+  homeId!: string;
+
+  @Column()
+  userId!: string;
+
+  @Column()
+  role!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  until!: string | null;
+
+  @Column({ default: '' })
+  note!: string;
+
+  @DeleteDateColumn()
+  deletedAt!: Date | null;
+
+  authzTuples(): AuthzTuple[] {
+    return [
+      {
+        object: `home:${this.homeId}`,
+        relation: this.role,
+        subject: `user:${this.userId}`,
+        ...(this.until && { caveat: { name: 'before', context: { until: this.until } } }),
+      },
+    ];
+  }
+}
+
+@Entity()
+export class Note {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column()
+  text!: string;
+}
+
+@Entity()
+export class Home {
+  @PrimaryColumn()
+  id!: string;
+
+  constructor(id: string) {
+    this.id = id;
+  }
+}
+
+@Entity()
+export class Device implements AuthzTuplable {
+  @PrimaryColumn()
+  id!: string;
+
+  @Column()
+  homeId!: string;
+
+  @ManyToOne(() => Home)
+  @JoinColumn({ name: 'homeId' })
+  home!: Home;
+
+  constructor(id: string, home: Home) {
+    this.id = id;
+    this.home = home;
+  }
+
+  authzTuples(): AuthzTuple[] {
+    return [{ object: `device:${this.id}`, relation: 'home', subject: `home:${this.homeId}` }];
+  }
+}
