@@ -66,6 +66,7 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
     // Other databases may share one connection, where this would run into the app's own transactions.
     if (supportsRowLocks(this.dataSource)) {
       this.stopListening = onOutboxCommit(this.dataSource, () => this.wake());
+      this.wake(); // for what was left when the app last stopped
     }
     this.schedule();
   }
@@ -108,13 +109,8 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
   private async deliver(): Promise<void> {
     while (this.woken && !this.failing && !this.stopped) {
       while (this.running) await this.running.catch(() => undefined);
-      this.woken = false;
       try {
-        // Another app instance is writing, and may be past the new rows.
-        if (!(await this.run(false))) {
-          this.woken = true;
-          await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
-        }
+        if (!(await this.run(false))) await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
       } catch (err) {
         this.logFailure(err);
       }
@@ -127,10 +123,15 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
 
   /** Returns false if another app instance is writing. */
   private run(retryRejected: boolean): Promise<boolean> {
+    this.woken = false;
     const run = this.drain(retryRejected)
       .then(
         done => {
           this.failing = false;
+          // Another app instance is writing, and may be past the new rows.
+          if (!done) this.woken = true;
+          // Also for commits during this run, which didn't wake the writer if it was failing.
+          if (this.woken && this.stopListening) this.wake();
           return done;
         },
         err => {

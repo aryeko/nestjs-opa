@@ -317,5 +317,40 @@ describe('outbox sync', () => {
       await add('recovered');
       await reaches('recovered', ['guest']);
     });
+
+    it('delivers what is saved while it catches up after an outage', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockReset().mockImplementation(() => undefined);
+      const client = Reflect.get(writer, 'client') as AuthzedClient;
+      const real = client.writeRelationships.bind(client);
+      let release!: () => void;
+      const released = new Promise<void>(resolve => (release = resolve));
+      const write = vi
+        .spyOn(client, 'writeRelationships')
+        .mockRejectedValueOnce(new Error('unavailable'))
+        .mockImplementationOnce(async relationships => {
+          await released;
+          await real(relationships);
+        });
+      await add('down');
+      await expect.poll(() => Reflect.get(writer, 'failing')).toBe(true);
+      const catchUp = writer.flush();
+      await expect.poll(() => write.mock.calls.length).toBe(2);
+      await add('late');
+      release();
+      await catchUp;
+      write.mockRestore();
+      await reaches('late', ['guest']);
+    });
+
+    it('delivers at startup what was left', async () => {
+      // Without the subscriber, so that the running writer doesn't notice.
+      const connection = await new DataSource(database).initialize();
+      await connection.manager.insert(AuthzOutbox, { object: 'home:left', relation: 'owner', subject: 'user:bob' });
+      const restarted = new SpiceDbWriterService(connection, new AuthzedClient(spicedb), { intervalMs: 3_600_000 });
+      restarted.onApplicationBootstrap();
+      await reaches('left', ['owner']);
+      await restarted.onModuleDestroy();
+      await connection.destroy();
+    });
   });
 });
