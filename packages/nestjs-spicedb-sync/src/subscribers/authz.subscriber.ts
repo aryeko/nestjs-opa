@@ -89,11 +89,7 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
  * Reads the row in the current transaction and locks it. The copy that TypeORM
  * loaded may predate the transaction and miss a concurrent change.
  */
-async function storedTuples(
-  manager: EntityManager,
-  metadata: EntityMetadata,
-  entity: object,
-): Promise<AuthzTuple[]> {
+async function storedTuples(manager: EntityManager, metadata: EntityMetadata, entity: object): Promise<AuthzTuple[]> {
   const row = await manager.findOne<object>(metadata.target, {
     where: metadata.getEntityIdMap(entity) as object,
     withDeleted: true,
@@ -104,8 +100,8 @@ async function storedTuples(
 }
 
 function diff(before: AuthzTuple[], after: AuthzTuple[]): Change[] {
-  const old = new Map(before.map(t => [tupleKey(t), t]));
-  const current = new Map(after.map(t => [tupleKey(t), t]));
+  const old = new Map(before.map((t) => [tupleKey(t), t]));
+  const current = new Map(after.map((t) => [tupleKey(t), t]));
   const caveat = (t?: AuthzTuple) => JSON.stringify([t?.caveat?.name, t?.caveat?.context]);
   return [
     ...[...old].filter(([key]) => !current.has(key)).map(([, tuple]) => ({ tuple, operation: 'delete' as const })),

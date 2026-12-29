@@ -3,7 +3,7 @@ import { DataSource, In } from 'typeorm';
 import { Device, DeviceGroup, Home, Share, type ShareRelation, UserGroupMember } from '../database/entities.js';
 import type { User } from '../user.js';
 
-const hasRole = (user: User, ...roles: string[]) => user.roles.some(role => roles.includes(role));
+const hasRole = (user: User, ...roles: string[]) => user.roles.some((role) => roles.includes(role));
 
 /** The rules in process. Routes name this class, whichever implementation is registered for it. */
 @Policy()
@@ -40,7 +40,7 @@ export class HomePolicy {
     const target = { deviceGroupId: In(place.groupIds), relation };
     const shares = await this.db.manager.findBy(Share, [
       { ...target, userId: user.id },
-      { ...target, userGroupId: In(memberships.map(m => m.userGroupId)) },
+      { ...target, userGroupId: In(memberships.map((m) => m.userGroupId)) },
     ]);
     const now = new Date().toISOString();
     return shares.some(({ start, end }) => !start || !end || (start <= now && now <= end));
@@ -50,7 +50,7 @@ export class HomePolicy {
   private async locate(groupId: string): Promise<{ groupIds: string[]; ownerId?: string } | undefined> {
     const groupIds: string[] = [];
     let homeId: string | undefined;
-    for (let id: string | null = groupId; id && !groupIds.includes(id); ) {
+    for (let id: string | null = groupId; id && !groupIds.includes(id);) {
       const group: DeviceGroup | null = await this.db.manager.findOneBy(DeviceGroup, { id });
       if (!group) return undefined;
       groupIds.push(id);

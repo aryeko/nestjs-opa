@@ -8,7 +8,7 @@ Run all commands from the repository root.
 
 ```bash
 pnpm install
-pnpm -r build
+pnpm build
 pnpm -F smarthome-api start
 ```
 
@@ -19,7 +19,7 @@ The demo data is in SQLite, in memory, so changes are lost on restart.
 This needs Docker. The stack fills the app's Postgres database, imports those rows into SpiceDB with [`src/import.ts`](src/import.ts), and starts the app. Later changes sync right after they are saved.
 
 ```bash
-pnpm -r build
+pnpm build
 docker compose -f examples/smarthome-api/docker-compose.yml up -d --wait
 pnpm -F smarthome-api e2e
 ```

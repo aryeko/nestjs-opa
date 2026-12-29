@@ -53,14 +53,30 @@ services:
 
   opa:
     image: openpolicyagent/opa:1.22.4-static
-    command: ['run', '--server', '--addr=0.0.0.0:8181', '--set=decision_logs.console=true', '--ignore=*_test.rego', '--bundle', '/policy']
+    command:
+      [
+        'run',
+        '--server',
+        '--addr=0.0.0.0:8181',
+        '--set=decision_logs.console=true',
+        '--ignore=*_test.rego',
+        '--bundle',
+        '/policy',
+      ]
     volumes:
       - ./opa:/policy:ro
     ports:
       - '127.0.0.1:8181:8181'
     healthcheck:
       # The image has no shell or curl, so OPA probes itself.
-      test: ['CMD', '/opa', 'eval', '--fail', 'r := http.send({"method": "GET", "url": "http://localhost:8181/health?bundles"}); r.status_code == 200']
+      test:
+        [
+          'CMD',
+          '/opa',
+          'eval',
+          '--fail',
+          'r := http.send({"method": "GET", "url": "http://localhost:8181/health?bundles"}); r.status_code == 200',
+        ]
       interval: 2s
       retries: 30
 

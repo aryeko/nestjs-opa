@@ -1,7 +1,37 @@
 {
   "name": "nestjs-spicedb-opa",
   "version": "0.0.0",
+  "description": "Policy decisions from Open Policy Agent (OPA) for NestJS, alone or on top of SpiceDB",
+  "keywords": [
+    "nestjs",
+    "authorization",
+    "spicedb",
+    "zanzibar",
+    "opa",
+    "open-policy-agent",
+    "rego"
+  ],
+  "homepage": "https://github.com/aryeko/nestjs-spicedb/tree/main/packages/nestjs-spicedb-opa#readme",
+  "bugs": "https://github.com/aryeko/nestjs-spicedb/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aryeko/nestjs-spicedb.git",
+    "directory": "packages/nestjs-spicedb-opa"
+  },
+  "license": "MIT",
   "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src test && tsc -p tsconfig.json",
@@ -11,26 +41,19 @@
     "@open-policy-agent/opa": "^2.0.0",
     "zod": "^4.1.5"
   },
+  "peerDependencies": {
+    "@nestjs/common": "^12.0.0"
+  },
   "devDependencies": {
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist"
-  ],
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.13.0"
   },
-  "peerDependencies": {
-    "@nestjs/common": "^12.0.0"
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -53,8 +53,7 @@ describe('outbox sync', () => {
         providers: [
           {
             provide: DataSource,
-            useFactory: () =>
-              new DataSource({ ...database, synchronize: true, dropSchema: true }).initialize(),
+            useFactory: () => new DataSource({ ...database, synchronize: true, dropSchema: true }).initialize(),
           },
         ],
         exports: [DataSource],
@@ -83,7 +82,7 @@ describe('outbox sync', () => {
         },
       }),
     );
-    return results.map(r => r.relationship!.relation).sort();
+    return results.map((r) => r.relationship!.relation).sort();
   }
 
   async function canEnter(homeId: string, userId: string, now: string): Promise<boolean> {
@@ -126,7 +125,7 @@ describe('outbox sync', () => {
 
   it('records nothing when the transaction rolls back', async () => {
     await expect(
-      db.transaction(async manager => {
+      db.transaction(async (manager) => {
         await manager.save(manager.create(Membership, { homeId: 'rollback', userId: 'bob', role: 'owner' }));
         throw new Error('rollback');
       }),
@@ -141,7 +140,7 @@ describe('outbox sync', () => {
       const { id } = await add(home);
       const roles = ['resident', 'owner'];
       const repo = db.getRepository(Membership);
-      await Promise.all(roles.map(role => repo.save({ id, role })));
+      await Promise.all(roles.map((role) => repo.save({ id, role })));
       await writer.flush();
       expect(await relations(home, 'bob')).toEqual([(await repo.findOneByOrFail({ id })).role]);
     }
@@ -152,10 +151,10 @@ describe('outbox sync', () => {
     const client = new AuthzedClient(spicedb);
     let release!: () => void;
     let started!: () => void;
-    const released = new Promise<void>(resolve => (release = resolve));
-    const writing = new Promise<void>(resolve => (started = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const writing = new Promise<void>((resolve) => (started = resolve));
     const slow = new SpiceDbSyncService(connection, {
-      writeRelationships: async relationships => {
+      writeRelationships: async (relationships) => {
         started();
         await released;
         await client.writeRelationships(relationships);
@@ -201,7 +200,7 @@ describe('outbox sync', () => {
       `INSERT INTO membership ("homeId", "userId", role) SELECT 'import' || n, 'bob', 'guest' FROM generate_series(1, 300) n`,
     );
     const repo = db.getRepository(Membership);
-    const rows = (await repo.find()).filter(m => m.homeId.startsWith('import'));
+    const rows = (await repo.find()).filter((m) => m.homeId.startsWith('import'));
     const changes = async () => {
       for (const [i, row] of rows.entries()) {
         if (i % 3 === 0) await repo.save({ id: row.id, role: 'resident' });
@@ -212,8 +211,8 @@ describe('outbox sync', () => {
     expect(result.rows).toBeGreaterThan(100);
     await writer.flush();
 
-    const stored = new Map((await repo.find()).map(m => [m.homeId, m.role]));
-    expect(rows.filter(r => stored.has(r.homeId))).toHaveLength(200);
+    const stored = new Map((await repo.find()).map((m) => [m.homeId, m.role]));
+    expect(rows.filter((r) => stored.has(r.homeId))).toHaveLength(200);
     for (const { homeId } of rows) {
       const role = stored.get(homeId);
       expect(await relations(homeId, 'bob'), homeId).toEqual(role ? [role] : []);
@@ -223,10 +222,10 @@ describe('outbox sync', () => {
   it('waits for a row that the app has locked', async () => {
     const { id } = await add('locked');
     let imported: Promise<unknown>;
-    await db.transaction(async manager => {
+    await db.transaction(async (manager) => {
       await manager.save(Membership, { id, role: 'owner' });
       imported = writer.importExisting({ entities: [Membership] });
-      await new Promise(resolve => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 250));
     });
     await imported!;
     await writer.flush();
@@ -249,9 +248,11 @@ describe('outbox sync', () => {
     });
 
     it('waits for the outer transaction', async () => {
-      await db.transaction(async outer => {
-        await outer.transaction(inner => inner.save(inner.create(Membership, { homeId: 'nested', userId: 'bob', role: 'owner' })));
-        await new Promise(resolve => setTimeout(resolve, 100));
+      await db.transaction(async (outer) => {
+        await outer.transaction((inner) =>
+          inner.save(inner.create(Membership, { homeId: 'nested', userId: 'bob', role: 'owner' })),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100));
         expect(await relations('nested', 'bob')).toEqual([]);
       });
       await reaches('nested', ['owner']);
@@ -259,15 +260,15 @@ describe('outbox sync', () => {
 
     it('delivers a burst of changes', async () => {
       const homes = Array.from({ length: 50 }, (_, i) => `burst${i}`);
-      await Promise.all(homes.map(home => add(home)));
+      await Promise.all(homes.map((home) => add(home)));
       for (const home of homes) await reaches(home, ['guest']);
     });
 
     it('delivers what is saved while another app instance is writing', async () => {
       let release!: () => void;
       let started!: () => void;
-      const released = new Promise<void>(resolve => (release = resolve));
-      const writing = new Promise<void>(resolve => (started = resolve));
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const writing = new Promise<void>((resolve) => (started = resolve));
       const connection = await new DataSource(database).initialize();
       const other = new SpiceDbSyncService(connection, {
         writeRelationships: async () => {
@@ -279,7 +280,7 @@ describe('outbox sync', () => {
       const run = other.flush();
       await writing;
       await add('meanwhile');
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
       expect(await relations('meanwhile', 'bob')).toEqual([]);
       release();
       await run;
@@ -303,13 +304,16 @@ describe('outbox sync', () => {
     });
 
     it('tries once per interval while SpiceDB is down, and then catches up', async () => {
-      const error = vi.spyOn(Logger.prototype, 'error').mockReset().mockImplementation(() => undefined);
+      const error = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockReset()
+        .mockImplementation(() => undefined);
       const client = Reflect.get(writer, 'client') as AuthzedClient;
       const write = vi.spyOn(client, 'writeRelationships').mockRejectedValue(new Error('unavailable'));
       await add('outage0');
       await expect.poll(() => error.mock.calls.length).toBe(1);
       for (let i = 1; i < 5; i++) await add(`outage${i}`);
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
       expect(write).toHaveBeenCalledTimes(1);
       write.mockRestore();
       await writer.flush(); // as the interval does
@@ -319,15 +323,17 @@ describe('outbox sync', () => {
     });
 
     it('delivers what is saved while it catches up after an outage', async () => {
-      vi.spyOn(Logger.prototype, 'error').mockReset().mockImplementation(() => undefined);
+      vi.spyOn(Logger.prototype, 'error')
+        .mockReset()
+        .mockImplementation(() => undefined);
       const client = Reflect.get(writer, 'client') as AuthzedClient;
       const real = client.writeRelationships.bind(client);
       let release!: () => void;
-      const released = new Promise<void>(resolve => (release = resolve));
+      const released = new Promise<void>((resolve) => (release = resolve));
       const write = vi
         .spyOn(client, 'writeRelationships')
         .mockRejectedValueOnce(new Error('unavailable'))
-        .mockImplementationOnce(async relationships => {
+        .mockImplementationOnce(async (relationships) => {
           await released;
           await real(relationships);
         });

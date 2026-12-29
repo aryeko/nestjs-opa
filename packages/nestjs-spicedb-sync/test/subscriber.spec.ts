@@ -18,8 +18,7 @@ describe('AuthzOutboxSubscriber', () => {
   afterEach(() => db.destroy());
 
   const guest = { homeId: 'a', userId: 'bob', role: 'guest', until: '2026-01-01' };
-  const add = (values: object = {}) =>
-    db.manager.save(db.manager.create(Membership, { ...guest, ...values }));
+  const add = (values: object = {}) => db.manager.save(db.manager.create(Membership, { ...guest, ...values }));
 
   /** Outbox rows since the last call, in short form. */
   let seen = 0;
@@ -27,7 +26,7 @@ describe('AuthzOutboxSubscriber', () => {
   async function changes() {
     const rows = (await db.manager.find(AuthzOutbox, { order: { id: 'ASC' } })).slice(seen);
     seen += rows.length;
-    return rows.map(r => `${r.operation} ${r.object}#${r.relation}@${r.subject} ${r.caveatContext?.until ?? '-'}`);
+    return rows.map((r) => `${r.operation} ${r.object}#${r.relation}@${r.subject} ${r.caveatContext?.until ?? '-'}`);
   }
 
   it('records an insert with its caveat', async () => {
@@ -39,10 +38,7 @@ describe('AuthzOutboxSubscriber', () => {
   it('supports authzTuples as a class field', async () => {
     const badge = await db.manager.save(db.manager.create(Badge, { userId: 'bob' }));
     await db.manager.remove(badge);
-    expect(await changes()).toEqual([
-      'insert home:a#resident@user:bob -',
-      'delete home:a#resident@user:bob -',
-    ]);
+    expect(await changes()).toEqual(['insert home:a#resident@user:bob -', 'delete home:a#resident@user:bob -']);
     await expect(db.manager.delete(Badge, { userId: 'bob' })).rejects.toThrow('cannot be synced');
   });
 
@@ -64,10 +60,7 @@ describe('AuthzOutboxSubscriber', () => {
     await db.manager.save(member);
     member.until = null;
     await db.manager.save(member);
-    expect(await changes()).toEqual([
-      'insert home:a#guest@user:bob 2027-01-01',
-      'insert home:a#guest@user:bob -',
-    ]);
+    expect(await changes()).toEqual(['insert home:a#guest@user:bob 2027-01-01', 'insert home:a#guest@user:bob -']);
   });
 
   it('ignores updates that do not affect access', async () => {
@@ -130,11 +123,19 @@ describe('AuthzOutboxSubscriber', () => {
     const repo = db.getRepository(Membership);
     const eve = { ...guest, userId: 'eve' };
     const ignoring = (manager = db.manager) =>
-      manager.createQueryBuilder().insert().into(Membership).values({ id: 1, ...eve }).orIgnore().execute();
+      manager
+        .createQueryBuilder()
+        .insert()
+        .into(Membership)
+        .values({ id: 1, ...eve })
+        .orIgnore()
+        .execute();
     await expect(repo.insert(eve)).rejects.toThrow('Use save()');
     await expect(repo.upsert({ id: 1, ...guest }, ['id'])).rejects.toThrow('Use save()');
     await expect(ignoring()).rejects.toThrow('Use save()');
-    await expect(db.transaction(m => m.upsert(Membership, { id: 1, ...guest }, ['id']))).rejects.toThrow('Use save()');
+    await expect(db.transaction((m) => m.upsert(Membership, { id: 1, ...guest }, ['id']))).rejects.toThrow(
+      'Use save()',
+    );
     await expect(db.transaction(ignoring)).rejects.toThrow('Use save()');
     await expect(repo.save(eve, { transaction: false })).rejects.toThrow('Use save()');
     expect(await repo.find()).toMatchObject([{ userId: 'bob', role: 'owner' }]);

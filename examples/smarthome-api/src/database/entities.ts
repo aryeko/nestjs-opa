@@ -44,9 +44,7 @@ export class Device implements AuthzTuplable {
   groupId!: string;
 
   authzTuples(): AuthzTuple[] {
-    return [
-      { object: `device_${this.kind}:${this.id}`, relation: 'parent', subject: `device_group:${this.groupId}` },
-    ];
+    return [{ object: `device_${this.kind}:${this.id}`, relation: 'parent', subject: `device_group:${this.groupId}` }];
   }
 }
 

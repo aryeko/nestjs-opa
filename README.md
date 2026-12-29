@@ -1,26 +1,78 @@
 # nestjs-spicedb
 
-Relationship-based access control for NestJS with [SpiceDB](https://authzed.com/spicedb), built on the official [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization) package. Its guard and `@Can()` protect the routes, and your policy classes ask SpiceDB. Moving a policy from TypeScript rules to SpiceDB or OPA doesn't change your routes.
+[![CI](https://github.com/aryeko/nestjs-spicedb/actions/workflows/ci.yml/badge.svg)](https://github.com/aryeko/nestjs-spicedb/actions/workflows/ci.yml)
+[![e2e](https://github.com/aryeko/nestjs-spicedb/actions/workflows/e2e.yml/badge.svg)](https://github.com/aryeko/nestjs-spicedb/actions/workflows/e2e.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Permissions that follow relationships, such as "viewers of this folder can open its files", for NestJS. [SpiceDB](https://authzed.com/spicedb) answers the checks, and your TypeORM entities keep it up to date.
+
+It builds on the official [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization) package. A route names a policy, and the policy asks SpiceDB:
+
+```ts
+@Get(':id')
+@Can(DocumentPolicy, 'view', idParam)
+view(@Param('id') id: string) { /* ... */ }
+```
+
+```ts
+@Policy()
+export class DocumentPolicy {
+  constructor(private readonly spicedb: SpiceDbService) {}
+
+  view(user: User | null, id: string) {
+    if (!user) return false;
+    return this.spicedb.check({
+      resource: { type: 'document', id },
+      permission: 'view',
+      subject: { type: 'user', id: user.id },
+    });
+  }
+}
+```
+
+**[Get started](docs/getting-started.md)** with a small app that shares documents.
+
+> The first npm release is being prepared, so the packages can't be installed from npm yet.
 
 ## Packages
 
-- [`nestjs-spicedb`](packages/nestjs-spicedb): permission checks with SpiceDB
-- [`nestjs-spicedb-sync`](packages/nestjs-spicedb-sync): keeps SpiceDB in step with your TypeORM entities
-- [`nestjs-spicedb-opa`](packages/nestjs-spicedb-opa): policy decisions with OPA, alone or on top of SpiceDB
+| Package                                               |                                                                                                             |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [`nestjs-spicedb`](packages/nestjs-spicedb)           | Permission checks with SpiceDB                                                                              |
+| [`nestjs-spicedb-sync`](packages/nestjs-spicedb-sync) | Sends relationship changes from your TypeORM entities to SpiceDB, through an outbox in the same transaction |
+| [`nestjs-spicedb-opa`](packages/nestjs-spicedb-opa)   | Policy decisions with [OPA](https://www.openpolicyagent.org/), alone or on top of SpiceDB                   |
 
-All packages are ESM and need NestJS 12.
+Each works without the others. They are ESM only.
 
-## Example
+|                        | Supported                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| Node                   | 22.13 or later                                                                         |
+| NestJS                 | 12                                                                                     |
+| TypeORM, for the sync  | 0.3.20 or later, and 1.x                                                               |
+| Database, for the sync | Tested with Postgres. Others work with [limits](packages/nestjs-spicedb-sync#delivery) |
 
-[`smarthome-api`](examples/smarthome-api) runs the same routes on in-process rules or on SpiceDB and OPA.
+## When something fails
 
-## Development
+- A route without `@Can()` is denied.
+- If SpiceDB or OPA can't answer, the request gets a 503. It is never let through.
+- If SpiceDB is down when a row changes, the change waits in the outbox and is sent later, in order.
+- A write that the sync can't track, such as `update()` on an entity that grants access, throws.
 
-Needs Node 22.12 or later.
+SpiceDB may answer from data that is a few seconds old, so a revoked grant can linger briefly. The [`fullyConsistent`](packages/nestjs-spicedb#readme) option avoids that and makes checks slower.
 
-```bash
-pnpm i
-pnpm -r build
-pnpm -r lint
-pnpm -r test
-```
+## Is it for you?
+
+SpiceDB is a service you have to run. It pays off when access is inherited through several levels, or when several services share the same permissions. If your rules fit in one app and one database, policy classes in plain TypeScript are simpler. You can move them to SpiceDB later without changing your routes.
+
+## Examples
+
+- [`getting-started`](examples/getting-started): the app from the guide
+- [`smarthome-api`](examples/smarthome-api): nested groups, time-limited guests and OPA, on in-process rules or on SpiceDB with the same routes
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities [privately](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

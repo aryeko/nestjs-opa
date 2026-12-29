@@ -26,7 +26,8 @@ export class SharingController {
   ) {
     const key = { deviceGroupId, relation: parseRelation(relation), userId: parseUserId(userId) };
     if (!start !== !end) throw new BadRequestException('Send both start and end, or neither');
-    if (start && relation !== 'camera_viewer') throw new BadRequestException('Only camera viewers can have a time window');
+    if (start && relation !== 'camera_viewer')
+      throw new BadRequestException('Only camera viewers can have a time window');
     const repo = this.db.getRepository(Share);
     const share = (await repo.findOneBy(key)) ?? repo.create(key);
     share.start = start ? parseTime(start) : null;
@@ -48,7 +49,7 @@ export class SharingController {
 }
 
 function parseRelation(value: string): ShareRelation {
-  const relation = shareRelations.find(r => r === value);
+  const relation = shareRelations.find((r) => r === value);
   if (!relation) throw new BadRequestException(`The relation must be one of: ${shareRelations.join(', ')}`);
   return relation;
 }

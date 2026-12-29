@@ -6,8 +6,7 @@ import { AuthzOutbox, RelationshipRejectedError, SpiceDbSyncService, type Relati
 describe('SpiceDbSyncService', () => {
   let db: DataSource;
   const write = vi.fn<(relationships: Relationship[]) => Promise<void>>();
-  const writer = (options = {}) =>
-    new SpiceDbSyncService(db, { writeRelationships: write }, options);
+  const writer = (options = {}) => new SpiceDbSyncService(db, { writeRelationships: write }, options);
 
   beforeEach(async () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -20,20 +19,25 @@ describe('SpiceDbSyncService', () => {
   const enqueue = async (operation: 'insert' | 'delete', user: string, extra = {}) =>
     db.manager.save(
       db.manager.create(AuthzOutbox, {
-        object: 'home:a', relation: 'guest', subject: `user:${user}`, operation, ...extra,
+        object: 'home:a',
+        relation: 'guest',
+        subject: `user:${user}`,
+        operation,
+        ...extra,
       }),
     );
-  const sent = () => write.mock.calls.map(([rels]) => rels.map(r => `${r.operation} ${r.subject.id}`));
-  const pending = async () =>
-    (await db.manager.find(AuthzOutbox)).filter(r => !r.processedAt && !r.failedAt).length;
+  const sent = () => write.mock.calls.map(([rels]) => rels.map((r) => `${r.operation} ${r.subject.id}`));
+  const pending = async () => (await db.manager.find(AuthzOutbox)).filter((r) => !r.processedAt && !r.failedAt).length;
   const rejectUser = (id: string) =>
-    write.mockImplementation(async rels => {
-      if (rels.some(r => r.subject.id === id)) throw new RelationshipRejectedError('no such relation');
+    write.mockImplementation(async (rels) => {
+      if (rels.some((r) => r.subject.id === id)) throw new RelationshipRejectedError('no such relation');
     });
 
   it('sends the relationship with its group relation and caveat', async () => {
     await enqueue('insert', 'x', {
-      subject: 'user_group:g#member', caveatName: 'before', caveatContext: { until: '2026' },
+      subject: 'user_group:g#member',
+      caveatName: 'before',
+      caveatContext: { until: '2026' },
     });
     await writer().flush();
     expect(write).toHaveBeenCalledWith([
@@ -83,7 +87,10 @@ describe('SpiceDbSyncService', () => {
     await service.flush();
     expect(await pending()).toBe(0);
     expect(await db.manager.findOneBy(AuthzOutbox, { subject: 'user:bad' })).toMatchObject({
-      retryCount: 2, processedAt: null, failedAt: expect.any(Date), lastError: 'no such relation',
+      retryCount: 2,
+      processedAt: null,
+      failedAt: expect.any(Date),
+      lastError: 'no such relation',
     });
     expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('Gave up on insert'));
   });
@@ -92,8 +99,9 @@ describe('SpiceDbSyncService', () => {
     const bad = await enqueue('insert', 'bad');
     await enqueue('insert', 'bob');
     await enqueue('delete', 'bad');
-    write.mockImplementation(async rels => {
-      if (rels.some(r => r.subject.id === 'bad' && r.operation === 'insert')) throw new RelationshipRejectedError('no');
+    write.mockImplementation(async (rels) => {
+      if (rels.some((r) => r.subject.id === 'bad' && r.operation === 'insert'))
+        throw new RelationshipRejectedError('no');
     });
     await writer({ batchSize: 1 }).flush();
     expect(sent().slice(-2)).toEqual([['insert bob'], ['delete bad']]);
@@ -122,7 +130,7 @@ describe('SpiceDbSyncService', () => {
     write.mockRejectedValueOnce(new Error('unavailable'));
     const service = writer({ intervalMs: 5 });
     service.onApplicationBootstrap();
-    while (await pending()) await new Promise(resolve => setTimeout(resolve, 5));
+    while (await pending()) await new Promise((resolve) => setTimeout(resolve, 5));
     await service.onModuleDestroy();
     expect(write).toHaveBeenCalledTimes(2);
   });

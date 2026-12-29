@@ -1,11 +1,5 @@
 import { deadlineInterceptor, v1 } from '@authzed/authzed-node';
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnModuleDestroy,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { SPICEDB_OPTIONS, type SpiceDbOptions } from './spicedb.options.js';
 
 export type { SpiceDbOptions } from './spicedb.options.js';
@@ -49,11 +43,11 @@ export class SpiceDbService implements OnModuleDestroy {
   /** Runs several checks in one request. Results are in the order of `checks`. */
   async checkAll(checks: PermissionCheck[]): Promise<boolean[]> {
     // Ids often come straight from the URL. One that SpiceDB can't store has no grants.
-    const valid = checks.filter(c => VALID_ID.test(c.resource.id) && VALID_ID.test(c.subject.id));
+    const valid = checks.filter((c) => VALID_ID.test(c.resource.id) && VALID_ID.test(c.subject.id));
     if (!valid.length) return checks.map(() => false);
     try {
       const allowed = await this.send(valid);
-      return checks.map(check => allowed.get(check) ?? false);
+      return checks.map((check) => allowed.get(check) ?? false);
     } catch (error) {
       this.logger.error(`SpiceDB check failed: ${(error as Error).message}`);
       throw new ServiceUnavailableException('Authorization is unavailable', { cause: error });

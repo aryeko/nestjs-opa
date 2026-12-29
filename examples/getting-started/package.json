@@ -1,0 +1,26 @@
+{
+  "name": "getting-started",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "lint": "eslint src test && tsc -p tsconfig.json",
+    "test": "vitest run",
+    "e2e": "vitest run -c vitest.e2e.config.ts"
+  },
+  "dependencies": {
+    "@nestjs/authorization": "^1.0.0",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-express": "^12.6.0",
+    "@nestjs/typeorm": "^12.0.0",
+    "nestjs-spicedb": "workspace:*",
+    "nestjs-spicedb-sync": "workspace:*",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "typeorm": "^1.1.4"
+  }
+}

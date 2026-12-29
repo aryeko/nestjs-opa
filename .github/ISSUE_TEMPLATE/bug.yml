@@ -1,0 +1,27 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: If it lets someone gain or keep access they shouldn't have, please [report it privately](https://github.com/aryeko/nestjs-spicedb/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce it?
+      description: The smallest entity, policy or schema that shows it, or a link to a repository.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: The nestjs-spicedb packages, NestJS, Node, SpiceDB, and TypeORM with its database if you use the sync.
+    validations:
+      required: true

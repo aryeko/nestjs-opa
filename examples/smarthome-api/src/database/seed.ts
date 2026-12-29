@@ -7,7 +7,7 @@ import { Device, DeviceGroup, Home, Share, UserGroupMember } from './entities.js
  */
 export async function seed(db: DataSource): Promise<void> {
   if (await db.manager.count(Home)) return;
-  await db.transaction(async manager => {
+  await db.transaction(async (manager) => {
     await manager.insert(Home, [
       { id: 'a', ownerId: 'dad' },
       { id: 'b', ownerId: 'neighbor' },
