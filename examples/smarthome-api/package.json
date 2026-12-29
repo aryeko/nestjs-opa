@@ -6,15 +6,14 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "bundle": "pnpm -C ../../packages/nestjs-opa-rego build-bundle --data ../../examples/smarthome-api/policy-data",
     "lint": "eslint src test && tsc -p tsconfig.json",
     "test": "vitest run",
     "e2e": "vitest run -c vitest.e2e.config.ts"
   },
   "dependencies": {
-    "@arye/nestjs-opa-adapter": "workspace:*",
-    "@arye/nestjs-spicedb-adapter": "workspace:*",
-    "@arye/nestjs-spicedb-writer": "workspace:*",
+    "nestjs-spicedb-opa": "workspace:*",
+    "nestjs-spicedb": "workspace:*",
+    "nestjs-spicedb-sync": "workspace:*",
     "@nestjs/authorization": "^1.0.0",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",

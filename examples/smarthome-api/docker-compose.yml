@@ -1,4 +1,4 @@
-# Development stack. Build the workspace and the policy bundle first; see README.md.
+# Development stack. Build the workspace first; see README.md.
 services:
   spicedb-db:
     image: postgres:17
@@ -53,9 +53,9 @@ services:
 
   opa:
     image: openpolicyagent/opa:1.22.4-static
-    command: ['run', '--server', '--addr=0.0.0.0:8181', '--set=decision_logs.console=true', '--bundle', '/bundle']
+    command: ['run', '--server', '--addr=0.0.0.0:8181', '--set=decision_logs.console=true', '--ignore=*_test.rego', '--bundle', '/policy']
     volumes:
-      - ../../packages/nestjs-opa-rego/dist/bundle:/bundle:ro
+      - ./opa:/policy:ro
     ports:
       - '127.0.0.1:8181:8181'
     healthcheck:

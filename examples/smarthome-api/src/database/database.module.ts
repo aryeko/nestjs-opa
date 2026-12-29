@@ -1,4 +1,4 @@
-import { AuthzOutbox } from '@arye/nestjs-spicedb-writer';
+import { AuthzOutbox } from 'nestjs-spicedb-sync';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, type DataSourceOptions } from 'typeorm';

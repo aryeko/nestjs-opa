@@ -1,4 +1,4 @@
-import type { AuthzTuplable, AuthzTuple } from '@arye/nestjs-spicedb-writer';
+import type { AuthzTuplable, AuthzTuple } from 'nestjs-spicedb-sync';
 import { Column, Entity, PrimaryColumn, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 @Entity()

@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ChildEntity, Column, DataSource, Entity, PrimaryColumn, TableInheritance } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthzOutbox, SpiceDbWriterService, type AuthzTuplable, type AuthzTuple } from '../src/index.js';
+import { AuthzOutbox, SpiceDbSyncService, type AuthzTuplable, type AuthzTuple } from '../src/index.js';
 import { Badge, Device, Home, Membership, Note } from './entities.js';
 
 @Entity()
@@ -70,7 +70,7 @@ class Dog extends Pet {
 // The rows are inserted without the subscriber, as if they predate the writer.
 describe('importExisting', () => {
   let db: DataSource;
-  let writer: SpiceDbWriterService;
+  let writer: SpiceDbSyncService;
 
   beforeEach(async () => {
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
@@ -80,7 +80,7 @@ describe('importExisting', () => {
       entities: [Badge, Device, Home, Membership, Note, Seat, Slot, Reading, Pet, Dog, AuthzOutbox],
       synchronize: true,
     }).initialize();
-    writer = new SpiceDbWriterService(db, { writeRelationships: async () => undefined });
+    writer = new SpiceDbSyncService(db, { writeRelationships: async () => undefined });
   });
 
   afterEach(() => db.destroy());

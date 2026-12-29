@@ -1,13 +1,12 @@
-# nestjs-opa
+# nestjs-spicedb
 
-SpiceDB and OPA for NestJS's official [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization) package. Its guard and `@Can()` protect the routes, and your policy classes call the adapters. Moving a policy from TypeScript rules to SpiceDB or OPA doesn't change your routes.
+Relationship-based access control for NestJS with [SpiceDB](https://authzed.com/spicedb), built on the official [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization) package. Its guard and `@Can()` protect the routes, and your policy classes ask SpiceDB. Moving a policy from TypeScript rules to SpiceDB or OPA doesn't change your routes.
 
 ## Packages
 
-- [`@arye/nestjs-spicedb-adapter`](packages/nestjs-spicedb-adapter): permission checks with SpiceDB
-- [`@arye/nestjs-opa-adapter`](packages/nestjs-opa-adapter): policy decisions with OPA
-- [`@arye/nestjs-opa-rego`](packages/nestjs-opa-rego): generic Rego policy and bundle CLI
-- [`@arye/nestjs-spicedb-writer`](packages/nestjs-spicedb-writer): keeps SpiceDB in step with your TypeORM entities
+- [`nestjs-spicedb`](packages/nestjs-spicedb): permission checks with SpiceDB
+- [`nestjs-spicedb-sync`](packages/nestjs-spicedb-sync): keeps SpiceDB in step with your TypeORM entities
+- [`nestjs-spicedb-opa`](packages/nestjs-spicedb-opa): policy decisions with OPA, alone or on top of SpiceDB
 
 All packages are ESM and need NestJS 12.
 

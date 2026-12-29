@@ -5,4 +5,4 @@ export * from './outbox.entity.js';
 export * from './spicedb.client.js';
 export * from './subscribers/authz.subscriber.js';
 export type { AuthzTuple } from './tuple.js';
-export * from './writer.service.js';
+export * from './sync.service.js';
