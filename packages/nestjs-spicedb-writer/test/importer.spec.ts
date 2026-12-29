@@ -17,6 +17,24 @@ class Seat implements AuthzTuplable {
   }
 }
 
+class SlotKey {
+  @PrimaryColumn()
+  room!: string;
+
+  @PrimaryColumn()
+  number!: number;
+}
+
+@Entity()
+class Slot implements AuthzTuplable {
+  @Column(() => SlotKey)
+  key!: SlotKey;
+
+  authzTuples(): AuthzTuple[] {
+    return [{ object: `slot:${this.key.room}`, relation: 'guest', subject: `user:${this.key.number}` }];
+  }
+}
+
 @Entity()
 @TableInheritance({ column: { name: 'kind', type: 'varchar' } })
 class Pet implements AuthzTuplable {
@@ -48,7 +66,7 @@ describe('importExisting', () => {
     vi.spyOn(Logger.prototype, 'error').mockReset().mockImplementation(() => undefined);
     db = await new DataSource({
       type: 'sqljs',
-      entities: [Badge, Device, Home, Membership, Note, Seat, Pet, Dog, AuthzOutbox],
+      entities: [Badge, Device, Home, Membership, Note, Seat, Slot, Pet, Dog, AuthzOutbox],
       synchronize: true,
     }).initialize();
     writer = new SpiceDbWriterService(db, { writeRelationships: async () => undefined });
@@ -84,6 +102,13 @@ describe('importExisting', () => {
     await db.manager.insert(Seat, [...seats].reverse());
     await expect(writer.importExisting({ batchSize })).resolves.toMatchObject({ rows: 6 });
     expect(await outbox()).toEqual(seats.map(s => `insert room:${s.room}#guest@user:${s.number}`));
+  });
+
+  it('reads each row once with an embedded composite key', async () => {
+    const keys = ['a', 'b'].flatMap(room => [1, 2].map(number => ({ room, number })));
+    for (const key of keys) await db.manager.insert(Slot, { key });
+    await expect(writer.importExisting({ batchSize: 1 })).resolves.toMatchObject({ rows: 4 });
+    expect(await outbox()).toEqual(keys.map(k => `insert slot:${k.room}#guest@user:${k.number}`));
   });
 
   it('imports only the entities asked for', async () => {

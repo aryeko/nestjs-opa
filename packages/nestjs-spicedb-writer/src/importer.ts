@@ -74,7 +74,7 @@ async function importBatch(
       return await dataSource.transaction(async manager => {
         const rows = await manager.find<object>(metadata.target, {
           where: after && rowsAfter(metadata, after),
-          order: Object.assign({}, ...metadata.primaryColumns.map(c => c.createValueMap('ASC'))) as FindOptionsOrder<object>,
+          order: merge(metadata.primaryColumns.map(c => c.createValueMap('ASC'))) as FindOptionsOrder<object>,
           take: batchSize,
           loadEagerRelations: false,
           ...(supportsRowLocks(dataSource) && {
@@ -116,10 +116,25 @@ function rowsAfter({ primaryColumns, targetName }: EntityMetadata, row: object):
     return value;
   });
   return primaryColumns.map((column, i) =>
-    Object.assign(
-      {},
+    merge([
       ...primaryColumns.slice(0, i).map((c, j) => c.createValueMap(values[j])),
       column.createValueMap(MoreThan(values[i])),
-    ),
+    ]),
   );
+}
+
+type ValueMap = Record<string, unknown>;
+
+/** Combines the maps of several columns. Those of an embedded key share a nested object. */
+function merge(maps: ValueMap[]): ValueMap {
+  const isMap = (value: unknown): value is ValueMap =>
+    !!value && Object.getPrototypeOf(value) === Object.prototype;
+  const result: ValueMap = {};
+  for (const map of maps) {
+    for (const [key, value] of Object.entries(map)) {
+      const existing = result[key];
+      result[key] = isMap(existing) && isMap(value) ? merge([existing, value]) : value;
+    }
+  }
+  return result;
 }
