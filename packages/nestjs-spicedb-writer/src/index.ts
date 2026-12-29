@@ -1,6 +1,6 @@
-export * from './module';
-export * from './outbox.entity';
-export * from './spicedb.client';
-export * from './subscribers/authz.subscriber';
-export type { AuthzTuple } from './tuple';
-export * from './writer.service';
+export * from './module.js';
+export * from './outbox.entity.js';
+export * from './spicedb.client.js';
+export * from './subscribers/authz.subscriber.js';
+export type { AuthzTuple } from './tuple.js';
+export * from './writer.service.js';

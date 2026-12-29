@@ -1,6 +1,7 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
-import { AuthzOutbox, AuthzOutboxSubscriber } from '../src';
-import { Badge, Device, Home, Membership, Note } from './entities';
+import { AuthzOutbox, AuthzOutboxSubscriber } from '../src/index.js';
+import { Badge, Device, Home, Membership, Note } from './entities.js';
 
 describe('AuthzOutboxSubscriber', () => {
   let db: DataSource;

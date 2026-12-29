@@ -1,41 +1,25 @@
 package authz
 
-default allow = false
+default allow := false
 
-result = {"allow": allow}
+result := {"allow": allow}
 
+# The caller's role must grant the action, and every SpiceDB check that the
+# policy class ran must have passed. It supplies input.relationships.
 allow if {
-  input.endpoint.public
+	some role in input.subject.roles
+	input.action in data.roles[role].actions
+	relationships_ok
 }
 
-allow if {
-  action := input.endpoint.action
-  some role
-  input.subject.roles[_] == role
-  data.roles[role].actions[_] == action
-  resource_allowed(action)
-  time_window_ok
+relationships_ok if {
+	has_required_checks
+	every relationship in input.relationships {
+		relationship.allowed == true
+	}
 }
 
-resource_allowed(action) if {
-  not data.actionMaps.scoped_actions[action]
-}
+has_required_checks if not data.actionMaps.scoped_actions[input.action]
 
-resource_allowed(action) if {
-  data.actionMaps.scoped_actions[action]
-  perm := data.actionMaps.action_to_spicedb_perm[action]
-  some p
-  input.resource.permissions[p] == perm
-}
-
-time_window_ok if {
-  not input.subject.window
-}
-
-time_window_ok if {
-  start := input.subject.window.start
-  end := input.subject.window.end
-  t := input.request.time
-  t >= start
-  t <= end
-}
+# A scoped action is denied if the policy class forgot its check.
+has_required_checks if count(input.relationships) > 0

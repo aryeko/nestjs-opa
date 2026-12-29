@@ -1,10 +1,11 @@
 import 'reflect-metadata';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { v1 } from '@authzed/authzed-node';
 import { type INestApplicationContext, Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
-import { AuthzedClient, AuthzOutbox, SpiceDbWriterModule, SpiceDbWriterService } from '../src';
-import { Membership } from './entities';
+import { AuthzedClient, AuthzOutbox, SpiceDbWriterModule, SpiceDbWriterService } from '../src/index.js';
+import { Membership } from './entities.js';
 
 // Needs the databases in docker-compose.yml.
 const spicedb = {
@@ -175,7 +176,7 @@ describe('outbox sync', () => {
   });
 
   it('sets aside a change that the schema does not allow and syncs the rest', async () => {
-    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     await add('bad', 'landlord');
     await add('good', 'owner');
     await writer.flush();

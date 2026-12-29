@@ -1,17 +1,24 @@
+import { Can } from '@nestjs/authorization';
 import { Controller, Get } from '@nestjs/common';
-import { Authorize, Public } from '@arye/nestjs-opa-core';
+import { HomePolicy } from './policies/home.policy.js';
 
 @Controller()
 export class AppController {
   @Get('ping')
-  @Public()
+  @Can.Anyone()
   ping() {
     return 'pong';
   }
 
   @Get('secret')
-  @Authorize({ action: 'read.secret' })
+  @Can(HomePolicy, 'readSecret')
   secret() {
     return 'shh';
+  }
+
+  /** Declares no check, so nobody can call it. */
+  @Get('forgotten')
+  forgotten() {
+    return 'unreachable';
   }
 }

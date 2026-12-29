@@ -2,21 +2,27 @@
   "name": "nestjs-opa",
   "private": true,
   "version": "0.0.0",
+  "type": "module",
   "license": "MIT",
   "packageManager": "pnpm@8.15.4",
   "scripts": {
-    "build": "echo \"noop build\"",
-    "lint": "eslint . --ext .ts --no-error-on-unmatched-pattern",
-    "test": "echo 'no tests yet'",
-    "e2e": "echo 'no e2e tests yet'"
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "format": "prettier --write ."
   },
   "devDependencies": {
-    "typescript": "^5.3.3",
-    "eslint": "^8.56.0",
-    "@typescript-eslint/parser": "^6.19.0",
-    "@typescript-eslint/eslint-plugin": "^6.19.0",
+    "@changesets/cli": "^2.26.2",
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^10.0.0",
     "prettier": "^3.1.0",
-    "eslint-config-prettier": "^9.0.0",
-    "@changesets/cli": "^2.26.2"
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }

@@ -3,76 +3,46 @@ package authz_test
 import data.authz
 
 roles := {
-  "viewer": {"actions": ["read"]},
-  "operator": {"actions": ["stream"]},
-  "babysitter": {"actions": ["stream"]},
+	"viewer": {"actions": ["read"]},
+	"operator": {"actions": ["stream"]},
 }
 
-actionMaps := {
-  "scoped_actions": {"stream": true},
-  "action_to_spicedb_perm": {"stream": "device.view"},
+action_maps := {"scoped_actions": {"stream": true}}
+
+decide(inp) := allowed if {
+	allowed := authz.result.allow with input as inp
+		with data.roles as roles
+		with data.actionMaps as action_maps
 }
 
-# Public routes allowed
-
-test_public_route_allowed if {
-  res := authz.result with input as {"endpoint": {"public": true}}
-  res.allow
+request(role, action, relationships) := {
+	"subject": {"roles": [role]},
+	"action": action,
+	"relationships": relationships,
 }
 
-# Missing decorator denies
+passed := {"resourceType": "camera", "resourceId": "1", "permission": "view", "allowed": true}
 
-test_missing_decorator_denied if {
-  res := authz.result with input as {"endpoint": {}}
-  not res.allow
+failed := object.union(passed, {"allowed": false})
+
+test_unscoped_allowed_by_role if decide(request("viewer", "read", []))
+
+test_unscoped_denied_without_role if not decide(request("viewer", "update", []))
+
+test_scoped_allowed if decide(request("operator", "stream", [passed]))
+
+test_scoped_denied_when_check_fails if not decide(request("operator", "stream", [failed]))
+
+test_scoped_denied_when_any_check_fails if not decide(request("operator", "stream", [passed, failed]))
+
+test_scoped_denied_without_checks if not decide(request("operator", "stream", []))
+
+test_check_does_not_replace_role if not decide(request("viewer", "stream", [passed]))
+
+test_unscoped_denied_when_declared_check_fails if not decide(request("viewer", "read", [failed]))
+
+test_denied_when_relationships_missing if {
+	not decide(object.remove(request("viewer", "read", []), ["relationships"]))
 }
 
-# Unscoped RBAC allow/deny
-
-test_unscoped_rbac_allow if {
-  inp := {"subject": {"roles": ["viewer"]}, "endpoint": {"action": "read"}}
-  res := authz.result with input as inp with data.roles as roles with data.actionMaps as actionMaps
-  res.allow
-}
-
-test_unscoped_rbac_deny if {
-  inp := {"subject": {"roles": ["viewer"]}, "endpoint": {"action": "update"}}
-  res := authz.result with input as inp with data.roles as roles with data.actionMaps as actionMaps
-  not res.allow
-}
-
-# Scoped allow
-
-test_scoped_allow if {
-  inp := {
-    "subject": {"roles": ["operator"]},
-    "endpoint": {"action": "stream"},
-    "resource": {"permissions": ["device.view"]},
-  }
-  res := authz.result with input as inp with data.roles as roles with data.actionMaps as actionMaps
-  res.allow
-}
-
-# Time-window caveat
-
-test_time_window_pass if {
-  inp := {
-    "subject": {"roles": ["babysitter"], "window": {"start": 1, "end": 10}},
-    "request": {"time": 5},
-    "endpoint": {"action": "stream"},
-    "resource": {"permissions": ["device.view"]},
-  }
-  res := authz.result with input as inp with data.roles as roles with data.actionMaps as actionMaps
-  res.allow
-}
-
-test_time_window_fail if {
-  inp := {
-    "subject": {"roles": ["babysitter"], "window": {"start": 1, "end": 10}},
-    "request": {"time": 15},
-    "endpoint": {"action": "stream"},
-    "resource": {"permissions": ["device.view"]},
-  }
-  res := authz.result with input as inp with data.roles as roles with data.actionMaps as actionMaps
-  not res.allow
-}
+test_empty_input_denied if not decide({})

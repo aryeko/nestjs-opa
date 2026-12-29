@@ -1,11 +1,7 @@
-import { signJwt, verifyJwt } from '../src/auth/jwt';
+import { expect, it } from 'vitest';
+import { signJwt, verifyJwt } from '../src/auth/jwt.js';
 
-describe('jwt util', () => {
-  it('signs and verifies token', async () => {
-    const token = await signJwt({ sub: 'alice' });
-    const req: any = { headers: { authorization: `Bearer ${token}` } };
-    const payload = await verifyJwt(req);
-    expect(payload.sub).toBe('alice');
-    expect(req.user.sub).toBe('alice');
-  });
+it('signs and verifies a token', async () => {
+  const user = { id: 'alice', roles: ['owner'] };
+  await expect(verifyJwt(await signJwt(user))).resolves.toEqual(user);
 });

@@ -1,0 +1,31 @@
+# Demo data for the sample app, with assertions that `zed validate` checks.
+schemaFile: ./schema.zed
+relationships: |-
+  home:a#owner@user:dad
+  device_group:parents#parent@home:a
+  device_group:kids#parent@home:a
+  device_group:kids_room#parent@device_group:kids
+  device_camera:parents_cam#parent@device_group:parents
+  device_camera:kids_cam#parent@device_group:kids_room
+  device_light:parents_light#parent@device_group:parents
+  device_light:kids_light#parent@device_group:kids_room
+  user_group:grandparents#member@user:grandma
+  device_group:kids#operator@user_group:grandparents#member
+  device_group:kids#camera_viewer@user:babysitter[within_time_window:{"start":"2026-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z"}]
+  device_group:kids#camera_viewer@user:former_babysitter[within_time_window:{"start":"2024-01-01T00:00:00Z","end":"2025-01-01T00:00:00Z"}]
+  home:b#owner@user:neighbor
+  device_group:hall_b#parent@home:b
+  device_camera:neighbor_cam#parent@device_group:hall_b
+assertions:
+  assertTrue:
+    - device_camera:kids_cam#view_camera@user:dad
+    - device_light:kids_light#manage@user:grandma
+    - 'device_camera:kids_cam#view_camera@user:babysitter with {"now":"2026-06-01T00:00:00Z"}'
+  assertCaveated:
+    - device_camera:kids_cam#view_camera@user:babysitter
+  assertFalse:
+    - device_camera:neighbor_cam#view_camera@user:dad
+    - device_light:parents_light#manage@user:grandma
+    - device_camera:kids_cam#view_camera@user:grandma
+    - 'device_camera:parents_cam#view_camera@user:babysitter with {"now":"2026-06-01T00:00:00Z"}'
+    - 'device_camera:kids_cam#view_camera@user:former_babysitter with {"now":"2026-06-01T00:00:00Z"}'

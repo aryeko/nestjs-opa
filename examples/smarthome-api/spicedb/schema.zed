@@ -1,0 +1,50 @@
+caveat within_time_window(now timestamp, start timestamp, end timestamp) {
+  now >= start && now <= end
+}
+
+definition user {}
+
+definition user_group {
+  relation member: user | user_group#member
+}
+
+definition home {
+  relation owner: user | user_group#member
+  relation admin: user | user_group#member
+  relation viewer: user | user_group#member
+  relation operator: user | user_group#member
+  permission manage = owner + admin
+  permission operate = manage + operator
+  permission view = operate + viewer
+  permission manage_home_users = owner
+}
+
+definition device_group {
+  relation parent: home | device_group
+  relation manager: user | user_group#member
+  relation viewer: user | user_group#member
+  relation operator: user | user_group#member
+  relation camera_viewer: user | user_group#member | user with within_time_window | user_group#member with within_time_window
+  permission manage = manager + parent->manage
+  permission operate = operator + parent->operate
+  permission view = viewer + parent->view + operate
+  permission view_camera = camera_viewer + parent->view_camera + parent->manage
+}
+
+definition device_light {
+  relation parent: device_group
+  permission manage = parent->operate
+  permission view = parent->view
+}
+
+definition device_camera {
+  relation parent: device_group
+  permission view_camera = parent->view_camera + parent->manage
+  permission view_meta = parent->view
+}
+
+definition device_thermostat {
+  relation parent: device_group
+  permission manage = parent->operate
+  permission view = parent->view
+}
