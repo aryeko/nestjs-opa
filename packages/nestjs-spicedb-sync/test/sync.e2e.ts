@@ -4,7 +4,7 @@ import { v1 } from '@authzed/authzed-node';
 import { type INestApplicationContext, Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
-import { AuthzedClient, AuthzOutbox, SpiceDbWriterModule, SpiceDbWriterService } from '../src/index.js';
+import { AuthzedClient, AuthzOutbox, SpiceDbSyncModule, SpiceDbSyncService } from '../src/index.js';
 import { Membership } from './entities.js';
 
 // Needs the databases in docker-compose.yml.
@@ -32,7 +32,7 @@ definition home {
 describe('outbox sync', () => {
   let app: INestApplicationContext;
   let db: DataSource;
-  let writer: SpiceDbWriterService;
+  let writer: SpiceDbSyncService;
   const client = v1.NewClient(spicedb.token, spicedb.endpoint, v1.ClientSecurity.INSECURE_LOCALHOST_ALLOWED);
 
   beforeAll(async () => {
@@ -49,7 +49,7 @@ describe('outbox sync', () => {
       {
         module: AppModule,
         global: true,
-        imports: [SpiceDbWriterModule.forRoot({ spicedb, intervalMs: 3_600_000, maxAttempts: 2 })],
+        imports: [SpiceDbSyncModule.forRoot({ spicedb, intervalMs: 3_600_000, maxAttempts: 2 })],
         providers: [
           {
             provide: DataSource,
@@ -62,7 +62,7 @@ describe('outbox sync', () => {
       { logger: false, abortOnError: false },
     );
     db = app.get(DataSource);
-    writer = app.get(SpiceDbWriterService, { strict: false });
+    writer = app.get(SpiceDbSyncService, { strict: false });
   });
 
   afterAll(async () => {
@@ -154,7 +154,7 @@ describe('outbox sync', () => {
     let started!: () => void;
     const released = new Promise<void>(resolve => (release = resolve));
     const writing = new Promise<void>(resolve => (started = resolve));
-    const slow = new SpiceDbWriterService(connection, {
+    const slow = new SpiceDbSyncService(connection, {
       writeRelationships: async relationships => {
         started();
         await released;
@@ -269,7 +269,7 @@ describe('outbox sync', () => {
       const released = new Promise<void>(resolve => (release = resolve));
       const writing = new Promise<void>(resolve => (started = resolve));
       const connection = await new DataSource(database).initialize();
-      const other = new SpiceDbWriterService(connection, {
+      const other = new SpiceDbSyncService(connection, {
         writeRelationships: async () => {
           started();
           await released;
@@ -346,7 +346,7 @@ describe('outbox sync', () => {
       // Without the subscriber, so that the running writer doesn't notice.
       const connection = await new DataSource(database).initialize();
       await connection.manager.insert(AuthzOutbox, { object: 'home:left', relation: 'owner', subject: 'user:bob' });
-      const restarted = new SpiceDbWriterService(connection, new AuthzedClient(spicedb), { intervalMs: 3_600_000 });
+      const restarted = new SpiceDbSyncService(connection, new AuthzedClient(spicedb), { intervalMs: 3_600_000 });
       restarted.onApplicationBootstrap();
       await reaches('left', ['owner']);
       await restarted.onModuleDestroy();

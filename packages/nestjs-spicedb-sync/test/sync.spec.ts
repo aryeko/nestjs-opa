@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { AuthzOutbox, RelationshipRejectedError, SpiceDbWriterService, type Relationship } from '../src/index.js';
+import { AuthzOutbox, RelationshipRejectedError, SpiceDbSyncService, type Relationship } from '../src/index.js';
 
-describe('SpiceDbWriterService', () => {
+describe('SpiceDbSyncService', () => {
   let db: DataSource;
   const write = vi.fn<(relationships: Relationship[]) => Promise<void>>();
   const writer = (options = {}) =>
-    new SpiceDbWriterService(db, { writeRelationships: write }, options);
+    new SpiceDbSyncService(db, { writeRelationships: write }, options);
 
   beforeEach(async () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

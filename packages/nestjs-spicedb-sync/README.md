@@ -1,4 +1,4 @@
-# @arye/nestjs-spicedb-writer
+# nestjs-spicedb-sync
 
 Keeps SpiceDB relationships in step with your TypeORM entities. Changes are recorded in an outbox table, in the same transaction as your data, and a background writer applies them to SpiceDB. It works on its own, without the other packages.
 
@@ -10,7 +10,7 @@ Add `AuthzOutbox` to your DataSource's entities, create its table with a migrati
 @Module({
   imports: [
     TypeOrmModule.forRoot({ /* ... */ entities: [Membership, AuthzOutbox] }),
-    SpiceDbWriterModule.forRoot({ spicedb: { endpoint: 'spicedb:50051', token } }),
+    SpiceDbSyncModule.forRoot({ spicedb: { endpoint: 'spicedb:50051', token } }),
   ],
 })
 export class AppModule {}
@@ -49,28 +49,28 @@ Let only one row grant each relationship. If two rows grant the same one, removi
 
 ## Import existing rows
 
-Rows that existed before you added the writer need a one-time import. Deploy the writer to every app instance first, then run this once, for example from a script:
+Rows that existed before you added the package need a one-time import. Deploy the package to every app instance first, then run this once, for example from a script:
 
 ```ts
 const app = await NestFactory.createApplicationContext(AppModule);
-const writer = app.get(SpiceDbWriterService, { strict: false });
-console.log(await writer.importExisting()); // { rows, relationships, skipped }
-await writer.flush();
+const sync = app.get(SpiceDbSyncService, { strict: false });
+console.log(await sync.importExisting()); // { rows, relationships, skipped }
+await sync.flush();
 await app.close();
 ```
 
 The app can keep running and writing meanwhile. Rows are read in batches and go through the outbox, so a change made during the import always wins. If the import stops halfway, run it again.
 
 - `entities`: the classes to import. By default, all that have `authzTuples()`.
-- `batchSize`: rows per transaction, which stay locked until it ends. Defaults to the writer's.
+- `batchSize`: rows per transaction, which stay locked until it ends. Defaults to the option below.
 - Rows with invalid relationships are logged and counted in `skipped`.
 - Relationships already in SpiceDB that no row grants are not removed.
 
-## The writer
+## Delivery
 
 | Option | Default | |
 |---|---|---|
-| `intervalMs` | `AUTHZ_WRITER_INTERVAL_MS`, or 10000 | Pause between retries |
+| `intervalMs` | `SPICEDB_SYNC_INTERVAL_MS`, or 10000 | Pause between retries |
 | `batchSize` | 500 | Changes per request |
 | `maxAttempts` | 10 | Tries before a rejected change is set aside |
 
@@ -83,7 +83,7 @@ The app can keep running and writing meanwhile. Rows are read in batches and go 
 ## Tests
 
 ```bash
-pnpm -F @arye/nestjs-spicedb-writer test
-docker compose -f packages/nestjs-spicedb-writer/docker-compose.yml up -d --wait
-pnpm -F @arye/nestjs-spicedb-writer e2e
+pnpm -F nestjs-spicedb-sync test
+docker compose -f packages/nestjs-spicedb-sync/docker-compose.yml up -d --wait
+pnpm -F nestjs-spicedb-sync e2e
 ```

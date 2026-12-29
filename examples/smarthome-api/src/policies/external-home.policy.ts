@@ -1,5 +1,5 @@
-import { OpaService } from '@arye/nestjs-opa-adapter';
-import { SpiceDbService } from '@arye/nestjs-spicedb-adapter';
+import { OpaService } from 'nestjs-spicedb-opa';
+import { SpiceDbService } from 'nestjs-spicedb';
 import { Injectable } from '@nestjs/common';
 import type { User } from '../user.js';
 import type { HomePolicy } from './home.policy.js';

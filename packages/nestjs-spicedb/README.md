@@ -1,4 +1,4 @@
-# @arye/nestjs-spicedb-adapter
+# nestjs-spicedb
 
 Permission checks with [SpiceDB](https://authzed.com/spicedb), for use in `@nestjs/authorization` policy classes. Needs NestJS 12.
 

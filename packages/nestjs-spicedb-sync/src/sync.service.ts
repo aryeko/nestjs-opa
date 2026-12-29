@@ -7,10 +7,10 @@ import { AuthzOutbox } from './outbox.entity.js';
 import { RelationshipRejectedError, type Relationship, type SpiceDbClient } from './spicedb.client.js';
 import { parseObject, parseSubject, tupleKey } from './tuple.js';
 
-export interface WriterOptions {
+export interface SyncOptions {
   /**
    * Pause between retries, also of changes that no commit announced. Defaults to
-   * `AUTHZ_WRITER_INTERVAL_MS`, or 10000.
+   * `SPICEDB_SYNC_INTERVAL_MS`, or 10000.
    */
   intervalMs?: number;
   /** Outbox rows per run of the query. SpiceDB accepts at most 1000 by default. Defaults to 500. */
@@ -34,8 +34,8 @@ export function rowToRelationship(row: AuthzOutbox): Relationship {
 }
 
 /** Applies outbox rows to SpiceDB in order. */
-export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly logger = new Logger(SpiceDbWriterService.name);
+export class SpiceDbSyncService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(SpiceDbSyncService.name);
   private readonly intervalMs: number;
   private readonly batchSize: number;
   private readonly maxAttempts: number;
@@ -54,9 +54,9 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
   constructor(
     private readonly dataSource: DataSource,
     private readonly client: SpiceDbClient,
-    options: WriterOptions = {},
+    options: SyncOptions = {},
   ) {
-    this.intervalMs = options.intervalMs ?? parseInt(process.env.AUTHZ_WRITER_INTERVAL_MS ?? '10000', 10);
+    this.intervalMs = options.intervalMs ?? parseInt(process.env.SPICEDB_SYNC_INTERVAL_MS ?? '10000', 10);
     if (!(this.intervalMs > 0)) throw new Error('The SpiceDB writer interval must be a positive number of milliseconds');
     this.batchSize = options.batchSize ?? 500;
     this.maxAttempts = options.maxAttempts ?? 10;

@@ -1,6 +1,6 @@
-import { OpaModule } from '@arye/nestjs-opa-adapter';
-import { SpiceDbModule } from '@arye/nestjs-spicedb-adapter';
-import { SpiceDbWriterModule } from '@arye/nestjs-spicedb-writer';
+import { OpaModule } from 'nestjs-spicedb-opa';
+import { SpiceDbModule } from 'nestjs-spicedb';
+import { SpiceDbSyncModule } from 'nestjs-spicedb-sync';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { ExternalHomePolicy } from './external-home.policy.js';
 import { HomePolicy } from './home.policy.js';
@@ -24,7 +24,7 @@ export class PoliciesModule {
           imports: [
             OpaModule.forRoot({ url: env.OPA_URL ?? 'http://localhost:8181' }),
             SpiceDbModule.forRoot(spicedb),
-            SpiceDbWriterModule.forRoot({ spicedb }),
+            SpiceDbSyncModule.forRoot({ spicedb }),
           ],
           providers: [{ provide: HomePolicy, useClass: ExternalHomePolicy }],
         };
