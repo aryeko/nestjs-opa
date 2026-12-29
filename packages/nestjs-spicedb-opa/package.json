@@ -1,6 +1,6 @@
 {
   "name": "nestjs-spicedb-opa",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Policy decisions from Open Policy Agent (OPA) for NestJS, alone or on top of SpiceDB",
   "keywords": [
     "nestjs",
