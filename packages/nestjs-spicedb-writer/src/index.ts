@@ -1,3 +1,5 @@
+export type { AuthzTuplable } from './grants.js';
+export type { ImportOptions, ImportResult } from './importer.js';
 export * from './module.js';
 export * from './outbox.entity.js';
 export * from './spicedb.client.js';

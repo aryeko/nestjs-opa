@@ -6,7 +6,7 @@ import type { HomePolicy } from './home.policy.js';
 
 /** SpiceDB answers who is related to what, and OPA makes the final decision with that answer. */
 @Injectable()
-export class ExternalHomePolicy implements HomePolicy {
+export class ExternalHomePolicy implements Pick<HomePolicy, keyof HomePolicy> {
   constructor(
     private readonly spicedb: SpiceDbService,
     private readonly opa: OpaService,
@@ -22,6 +22,10 @@ export class ExternalHomePolicy implements HomePolicy {
 
   toggleLight(user: User | null, id: string) {
     return this.decide(user, 'light.toggle', { type: 'device_light', id, permission: 'manage' });
+  }
+
+  shareGroup(user: User | null, id: string) {
+    return this.decide(user, 'group.share', { type: 'device_group', id, permission: 'manage' });
   }
 
   private async decide(

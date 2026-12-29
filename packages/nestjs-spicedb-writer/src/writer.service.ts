@@ -1,5 +1,6 @@
 import { Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
+import { DataSource, EntityManager, IsNull, MoreThan, Not } from 'typeorm';
+import { importExisting, type ImportOptions, type ImportResult } from './importer.js';
 import { AuthzOutbox } from './outbox.entity.js';
 import { RelationshipRejectedError, type Relationship, type SpiceDbClient } from './spicedb.client.js';
 import { parseObject, parseSubject, tupleKey } from './tuple.js';
@@ -75,84 +76,87 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
     return this.running;
   }
 
-  private async drain(): Promise<void> {
-    while (!this.stopped && (await this.flushBatch()));
-  }
-
-  /** Returns whether to look for more rows right away. */
-  private async flushBatch(): Promise<boolean> {
-    try {
-      return await this.dataSource.transaction(async manager => {
-        const rows = await this.lockPending(manager);
-        if (!rows.length) return false;
-
-        // Only the last change to each relationship counts, and SpiceDB allows only one per request.
-        const groups = new Map<string, AuthzOutbox[]>();
-        for (const row of rows) {
-          const key = tupleKey(row);
-          groups.set(key, [...(groups.get(key) ?? []), row]);
-        }
-        const rejected = await this.apply([...groups.values()]);
-        await manager.save(rows);
-        await this.discardSuperseded(manager, rows);
-        return !rejected && rows.length === this.batchSize;
-      });
-    } catch (err) {
-      if (isLockedElsewhere(err)) return false;
-      throw err;
-    }
-  }
-
   /**
-   * Takes the oldest pending rows. If another app instance holds them, this one
-   * backs off: skipping to later rows could apply changes out of order.
+   * Records the relationships of rows that existed before the writer was added.
+   * The outbox then delivers them like any other change. Safe to run while the
+   * app is writing, and to run again. Deploy the writer to every app instance
+   * first, or changes made by the others are missed.
    */
-  private lockPending(manager: EntityManager): Promise<AuthzOutbox[]> {
-    return manager.find(AuthzOutbox, {
-      where: { processedAt: IsNull(), failedAt: IsNull() },
-      order: { id: 'ASC' },
-      take: this.batchSize,
-      ...(this.dataSource.options.type === 'postgres' && {
-        lock: { mode: 'pessimistic_write', onLocked: 'nowait' },
-      }),
+  importExisting(options: ImportOptions = {}): Promise<ImportResult> {
+    return importExisting(this.dataSource, { batchSize: this.batchSize, ...options });
+  }
+
+  private async drain(): Promise<void> {
+    let after: number | undefined = 0;
+    while (!this.stopped && after !== undefined) after = await this.flushBatch(after);
+  }
+
+  /** Applies the next rows after the given id. Returns the last id if there may be more. */
+  private flushBatch(after: number): Promise<number | undefined> {
+    return this.dataSource.transaction(async manager => {
+      if (!(await this.lockOutbox(manager))) return undefined;
+      const rows = await manager.find(AuthzOutbox, {
+        where: { processedAt: IsNull(), failedAt: IsNull(), id: MoreThan(after) },
+        order: { id: 'ASC' },
+        take: this.batchSize,
+      });
+      if (!rows.length) return undefined;
+
+      // Only the last change to each relationship counts, and SpiceDB allows only one per request.
+      const groups = new Map<string, AuthzOutbox[]>();
+      for (const row of rows) {
+        const key = tupleKey(row);
+        groups.set(key, [...(groups.get(key) ?? []), row]);
+      }
+      await this.apply([...groups.values()]);
+      await manager.save(rows);
+      await this.discardSuperseded(manager, rows);
+      return rows.length === this.batchSize ? rows[rows.length - 1].id : undefined;
     });
   }
 
+  /** Lets one app instance write at a time. Two could apply changes out of order. */
+  private async lockOutbox(manager: EntityManager): Promise<boolean> {
+    if (this.dataSource.options.type !== 'postgres') return true;
+    const { tablePath } = this.dataSource.getMetadata(AuthzOutbox);
+    const [{ locked }] = await manager.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [tablePath]);
+    return locked;
+  }
+
   /**
-   * Retires rows that were set aside once a newer change to the same relationship
-   * is applied, so that retrying them by hand cannot bring back old access.
+   * Retires rejected rows once a newer change to the same relationship is
+   * applied, so that trying them again cannot bring back old access.
    */
   private async discardSuperseded(manager: EntityManager, rows: AuthzOutbox[]) {
-    const failed = await manager.find(AuthzOutbox, {
-      where: { processedAt: IsNull(), failedAt: Not(IsNull()) },
+    const rejected = await manager.find(AuthzOutbox, {
+      where: [
+        { processedAt: IsNull(), failedAt: Not(IsNull()) },
+        { processedAt: IsNull(), retryCount: MoreThan(0) },
+      ],
     });
-    if (!failed.length) return;
+    if (!rejected.length) return;
     const applied = new Map(rows.filter(r => r.processedAt).map(r => [tupleKey(r), r]));
-    const superseded = failed.filter(r => r.id < (applied.get(tupleKey(r))?.id ?? 0));
+    const superseded = rejected.filter(r => r.id < (applied.get(tupleKey(r))?.id ?? 0));
     for (const row of superseded) row.processedAt = new Date();
     await manager.save(superseded);
   }
 
-  /** Returns whether SpiceDB rejected any change. */
-  private async apply(groups: AuthzOutbox[][]): Promise<boolean> {
+  private async apply(groups: AuthzOutbox[][]): Promise<void> {
     try {
       await this.write(groups);
-      return false;
+      return;
     } catch (err) {
       if (!(err instanceof RelationshipRejectedError)) throw err;
     }
     // One bad change fails the whole request, so find it by applying them one at a time.
-    let rejected = false;
     for (const group of groups) {
       try {
         await this.write([group]);
       } catch (err) {
         if (!(err instanceof RelationshipRejectedError)) throw err;
-        rejected = true;
         this.reject(group, err);
       }
     }
-    return rejected;
   }
 
   private async write(groups: AuthzOutbox[][]) {
@@ -174,8 +178,4 @@ export class SpiceDbWriterService implements OnApplicationBootstrap, OnModuleDes
         `so SpiceDB no longer matches the database: ${err.message}`,
     );
   }
-}
-
-function isLockedElsewhere(err: unknown): boolean {
-  return (err as { driverError?: { code?: string } })?.driverError?.code === '55P03';
 }

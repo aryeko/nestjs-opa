@@ -37,6 +37,10 @@ describe('outbox sync', () => {
 
   beforeAll(async () => {
     await client.promises.writeSchema(v1.WriteSchemaRequest.create({ schema }));
+    // Left over from an earlier run.
+    await client.promises.deleteRelationships(
+      v1.DeleteRelationshipsRequest.create({ relationshipFilter: { resourceType: 'home' } }),
+    );
 
     // As TypeOrmModule does: a global provider for the DataSource class.
     @Module({})
@@ -186,5 +190,43 @@ describe('outbox sync', () => {
     expect(row).toMatchObject({ retryCount: 2, failedAt: expect.any(Date) });
     expect(row.lastError).toContain('landlord');
     expect(error).toHaveBeenCalled();
+  });
+
+  it('imports existing rows while the app changes them', async () => {
+    // Raw SQL, so the subscriber does not see these rows.
+    await db.query(
+      `INSERT INTO membership ("homeId", "userId", role) SELECT 'import' || n, 'bob', 'guest' FROM generate_series(1, 300) n`,
+    );
+    const repo = db.getRepository(Membership);
+    const rows = (await repo.find()).filter(m => m.homeId.startsWith('import'));
+    const changes = async () => {
+      for (const [i, row] of rows.entries()) {
+        if (i % 3 === 0) await repo.save({ id: row.id, role: 'resident' });
+        if (i % 3 === 1) await repo.remove(row);
+      }
+    };
+    const [result] = await Promise.all([writer.importExisting({ batchSize: 7 }), changes()]);
+    expect(result.rows).toBeGreaterThan(100);
+    await writer.flush();
+
+    const stored = new Map((await repo.find()).map(m => [m.homeId, m.role]));
+    expect(rows.filter(r => stored.has(r.homeId))).toHaveLength(200);
+    for (const { homeId } of rows) {
+      const role = stored.get(homeId);
+      expect(await relations(homeId, 'bob'), homeId).toEqual(role ? [role] : []);
+    }
+  }, 30_000);
+
+  it('waits for a row that the app has locked', async () => {
+    const { id } = await add('locked');
+    let imported: Promise<unknown>;
+    await db.transaction(async manager => {
+      await manager.save(Membership, { id, role: 'owner' });
+      imported = writer.importExisting({ entities: [Membership] });
+      await new Promise(resolve => setTimeout(resolve, 250));
+    });
+    await imported!;
+    await writer.flush();
+    expect(await relations('locked', 'bob')).toEqual(['owner']);
   });
 });

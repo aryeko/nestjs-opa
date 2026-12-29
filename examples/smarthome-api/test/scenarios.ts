@@ -16,7 +16,42 @@ export function describeScenarios(name: string, url: () => string) {
     return (await fetch(`${url()}${path}`, { method: 'POST', headers })).status;
   }
 
+  async function send(method: string, user: string, path: string, body?: object): Promise<number> {
+    const headers = { authorization: `Bearer ${await login(url(), user)}`, 'content-type': 'application/json' };
+    return (await fetch(`${url()}${path}`, { method, headers, body: body && JSON.stringify(body) })).status;
+  }
+
+  /** Relationships reach SpiceDB a moment after the change. */
+  const eventually = (user: string, path: string, status: number) =>
+    expect.poll(() => send('POST', user, path), { timeout: 5000 }).toBe(status);
+
   describe(name, () => {
+    it('follows shares that are added and removed', async () => {
+      const share = '/groups/parents/operator/grandma';
+      expect(await send('POST', 'grandma', '/lights/parents_light/toggle')).toBe(403);
+      expect(await send('PUT', 'dad', share)).toBe(200);
+      await eventually('grandma', '/lights/parents_light/toggle', 201);
+      expect(await send('DELETE', 'dad', share)).toBe(200);
+      await eventually('grandma', '/lights/parents_light/toggle', 403);
+    });
+
+    it('follows a changed time window', async () => {
+      const share = '/groups/parents/camera_viewer/babysitter';
+      const past = { start: '2024-01-01', end: '2025-01-01' };
+      expect(await send('PUT', 'dad', share, { start: '2026-01-01', end: '2099-01-01' })).toBe(200);
+      await eventually('babysitter', '/cameras/parents_cam/stream', 201);
+      expect(await send('PUT', 'dad', share, past)).toBe(200);
+      await eventually('babysitter', '/cameras/parents_cam/stream', 403);
+      expect(await send('DELETE', 'dad', share)).toBe(200);
+    });
+
+    it('lets only the owner of the home share', async () => {
+      expect(await send('PUT', 'neighbor', '/groups/parents/operator/neighbor')).toBe(403);
+      expect(await send('PUT', 'grandma', '/groups/kids/operator/stranger')).toBe(403);
+      expect(await send('PUT', 'dad', '/groups/parents/operator/*')).toBe(400);
+      expect(await send('PUT', 'dad', '/groups/parents/manager/grandma')).toBe(400);
+    });
+
     it.each([
       ['owner through the home', 'dad', '/cameras/parents_cam/stream', 201],
       ['owner through nested groups', 'dad', '/cameras/kids_cam/stream', 201],

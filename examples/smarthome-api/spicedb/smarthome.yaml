@@ -1,4 +1,4 @@
-# Demo data for the sample app, with assertions that `zed validate` checks.
+# Tests the schema: `zed validate` checks the assertions. The app doesn't load this file.
 schemaFile: ./schema.zed
 relationships: |-
   home:a#owner@user:dad

@@ -17,7 +17,7 @@ services:
       SPICEDB_DATASTORE_ENGINE: postgres
       SPICEDB_DATASTORE_CONN_URI: postgres://postgres:spicedb@spicedb-db:5432/spicedb?sslmode=disable
       SPICEDB_GRPC_PRESHARED_KEY: ${SPICEDB_TOKEN:-dev-token}
-      # Read the seed data at once. By default, answers may be a few seconds old.
+      # Read changes at once. By default, answers may be a few seconds old.
       SPICEDB_DATASTORE_REVISION_QUANTIZATION_INTERVAL: 0s
     depends_on:
       spicedb-db:
@@ -37,10 +37,10 @@ services:
       interval: 2s
       retries: 30
 
-  # Loads the schema and the demo relationships. Safe to run again.
-  spicedb-seed:
+  # Loads the schema only. The relationships come from the app's database.
+  spicedb-schema:
     image: authzed/zed:v1.2.1
-    command: ['import', '/spicedb/smarthome.yaml']
+    command: ['schema', 'write', '/spicedb/schema.zed']
     environment:
       ZED_ENDPOINT: spicedb:50051
       ZED_TOKEN: ${SPICEDB_TOKEN:-dev-token}
@@ -64,23 +64,54 @@ services:
       interval: 2s
       retries: 30
 
-  api:
+  app-db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: smarthome
+      POSTGRES_DB: smarthome
+    healthcheck:
+      # Over TCP, which only answers once the first-run setup is done.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'smarthome']
+      interval: 2s
+      retries: 30
+
+  # Fills the app's database, as if the rows were there before SpiceDB.
+  api-seed: &api
     image: node:22
     working_dir: /workspace/examples/smarthome-api
-    command: ['node', 'dist/main.js']
+    command: ['node', 'dist/seed.js']
     environment:
       AUTHZ_BACKEND: external
+      AUTHZ_WRITER_INTERVAL_MS: 500
+      DATABASE_URL: postgres://postgres:smarthome@app-db:5432/smarthome
       OPA_URL: http://opa:8181
       SPICEDB_ENDPOINT: spicedb:50051
       SPICEDB_TOKEN: ${SPICEDB_TOKEN:-dev-token}
     volumes:
       - ../..:/workspace:ro
+    depends_on:
+      app-db:
+        condition: service_healthy
+
+  # Copies those rows to SpiceDB. Safe to run again.
+  api-import:
+    <<: *api
+    command: ['node', 'dist/import.js']
+    depends_on:
+      api-seed:
+        condition: service_completed_successfully
+      spicedb-schema:
+        condition: service_completed_successfully
+
+  api:
+    <<: *api
+    command: ['node', 'dist/main.js']
     ports:
       - '127.0.0.1:3000:3000'
     depends_on:
       opa:
         condition: service_healthy
-      spicedb-seed:
+      api-import:
         condition: service_completed_successfully
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://localhost:3000/ping']

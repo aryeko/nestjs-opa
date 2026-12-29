@@ -1,5 +1,5 @@
 {
-  "owner": { "actions": ["secret.read", "camera.stream", "light.toggle"] },
+  "owner": { "actions": ["secret.read", "camera.stream", "light.toggle", "group.share"] },
   "operator": { "actions": ["light.toggle"] },
   "guest": { "actions": ["camera.stream"] }
 }
