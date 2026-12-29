@@ -45,13 +45,21 @@ If the change affects users, run `pnpm changeset` and describe it in a sentence 
 
 For maintainers. The [release workflow](.github/workflows/release.yml) keeps a pull request named "chore: release" open while there are unreleased changesets. Merging it publishes the packages to npm, with provenance, and creates the GitHub releases. No npm token is stored, because npm trusts the workflow.
 
-GitHub doesn't run CI on pull requests that a workflow opens. Close and reopen it to start CI.
+If the pull request is missing, run the workflow by hand from the Actions tab. It needs:
 
-### One-time setup
+- the Actions variable `RELEASES_ENABLED` with the value `true`
+- the setting "Allow GitHub Actions to create and approve pull requests" (Actions > General)
+- a trusted publisher on npmjs.com for each package: GitHub Actions, user `aryeko`, repository `nestjs-spicedb`, workflow `release.yml`, environment `npm`, with `npm publish` allowed. In the GitHub settings, that environment can ask a maintainer to approve each publish. npm drops a new one if nothing is published within 2 days.
 
-npm can only trust a workflow for a package that exists, so the first version is published by hand:
+### A new package
 
-1. Run `pnpm version-packages` on a branch, and merge the result.
-2. On an up-to-date `main`, run `npm login`, `pnpm install`, `pnpm build` and `pnpm changeset publish`, then `git push --tags`.
-3. On npmjs.com, open the settings of each package and add a trusted publisher: GitHub Actions, user `aryeko`, repository `nestjs-spicedb`, workflow `release.yml`, environment `npm`, with `npm publish` allowed. npm drops it if nothing is published within 2 days, so do this just before the next release.
-4. In the GitHub settings, create an environment named `npm` with yourself as required reviewer, allow GitHub Actions to create pull requests (Actions > General), and add the Actions variable `RELEASES_ENABLED` with the value `true`. The workflow does nothing without it.
+npm can only trust a workflow for a package that exists, so publish the first version by hand from an up-to-date `main`:
+
+```bash
+npm login
+pnpm install && pnpm build
+pnpm changeset publish
+git push --tags
+```
+
+npm may show only `0.0.0-stage` at first, and installing can fail with a 404 for a few minutes after that. Wait before you try anything else. Then add the trusted publisher.

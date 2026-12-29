@@ -5,6 +5,7 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -40,6 +41,7 @@ jobs:
     permissions:
       contents: write # to push the version branch
       pull-requests: write
+      actions: write # to start CI
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +57,15 @@ jobs:
           script: pnpm version-packages
           commit-message: 'chore: release'
           pr-title: 'chore: release'
+      # GitHub doesn't run CI for pull requests that a workflow opens, unless it is started like this.
+      - name: Start CI on the pull request
+        run: |
+          for workflow in ci e2e codeql; do
+            gh workflow run "$workflow.yml" --ref "changeset-release/$GITHUB_REF_NAME"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
 
   pack:
     needs: select-mode
