@@ -17,6 +17,8 @@ services:
       SPICEDB_DATASTORE_ENGINE: postgres
       SPICEDB_DATASTORE_CONN_URI: postgres://postgres:spicedb@spicedb-db:5432/spicedb?sslmode=disable
       SPICEDB_GRPC_PRESHARED_KEY: ${SPICEDB_TOKEN:-dev-token}
+      # Read the seed data at once. By default, answers may be a few seconds old.
+      SPICEDB_DATASTORE_REVISION_QUANTIZATION_INTERVAL: 0s
     depends_on:
       spicedb-db:
         condition: service_healthy
