@@ -36,6 +36,17 @@ class Slot implements AuthzTuplable {
 }
 
 @Entity()
+class Reading implements AuthzTuplable {
+  // Reads 1.5 as 1, as dates do with microseconds.
+  @PrimaryColumn({ type: 'real', transformer: { to: (value: unknown) => value, from: Math.floor } })
+  at!: number;
+
+  authzTuples(): AuthzTuple[] {
+    return [{ object: `reading:${this.at}`, relation: 'guest', subject: 'user:x' }];
+  }
+}
+
+@Entity()
 @TableInheritance({ column: { name: 'kind', type: 'varchar' } })
 class Pet implements AuthzTuplable {
   @PrimaryColumn()
@@ -66,7 +77,7 @@ describe('importExisting', () => {
     vi.spyOn(Logger.prototype, 'error').mockReset().mockImplementation(() => undefined);
     db = await new DataSource({
       type: 'sqljs',
-      entities: [Badge, Device, Home, Membership, Note, Seat, Slot, Pet, Dog, AuthzOutbox],
+      entities: [Badge, Device, Home, Membership, Note, Seat, Slot, Reading, Pet, Dog, AuthzOutbox],
       synchronize: true,
     }).initialize();
     writer = new SpiceDbWriterService(db, { writeRelationships: async () => undefined });
@@ -109,6 +120,12 @@ describe('importExisting', () => {
     for (const key of keys) await db.manager.insert(Slot, { key });
     await expect(writer.importExisting({ batchSize: 1 })).resolves.toMatchObject({ rows: 4 });
     expect(await outbox()).toEqual(keys.map(k => `insert slot:${k.room}#guest@user:${k.number}`));
+  });
+
+  it('stops instead of reading the same rows forever', async () => {
+    await db.manager.insert(Reading, [{ at: 1.5 }, { at: 1.6 }]);
+    await expect(writer.importExisting({ batchSize: 1 })).rejects.toThrow('loses precision');
+    await expect(writer.importExisting({ batchSize: 3 })).resolves.toMatchObject({ rows: 2 });
   });
 
   it('imports only the entities asked for', async () => {

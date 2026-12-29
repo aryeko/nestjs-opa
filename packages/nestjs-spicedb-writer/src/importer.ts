@@ -34,6 +34,10 @@ export async function importExisting(
       total.rows += batch.rows;
       total.relationships += batch.relationships;
       total.skipped += batch.skipped;
+      if (last && batch.last && isSameRow(metadata, last, batch.last)) {
+        // For example a timestamp key with microseconds, which JavaScript dates cut off.
+        throw new Error(`Cannot import ${metadata.targetName}: its key loses precision when read. Try a larger batchSize`);
+      }
       last = batch.rows === batchSize ? batch.last : undefined;
     } while (last);
     logger.log(`Imported ${metadata.targetName}; ${total.rows} rows so far`);
@@ -104,6 +108,10 @@ async function importBatch(
       await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
     }
   }
+}
+
+function isSameRow(metadata: EntityMetadata, a: object, b: object): boolean {
+  return JSON.stringify(metadata.getEntityIdMap(a)) === JSON.stringify(metadata.getEntityIdMap(b));
 }
 
 /** Primary key greater than the row's: `a > 1 OR (a = 1 AND b > 2)`. */
