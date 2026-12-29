@@ -9,7 +9,10 @@
     "zanzibar",
     "opa",
     "open-policy-agent",
-    "rego"
+    "rego",
+    "policy",
+    "permissions",
+    "access-control"
   ],
   "homepage": "https://github.com/aryeko/nestjs-spicedb/tree/main/packages/nestjs-spicedb-opa#readme",
   "bugs": "https://github.com/aryeko/nestjs-spicedb/issues",
@@ -55,5 +58,6 @@
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "author": "aryeko (https://github.com/aryeko)"
 }

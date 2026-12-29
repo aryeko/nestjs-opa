@@ -1,5 +1,6 @@
 # nestjs-spicedb
 
+[![npm](https://img.shields.io/npm/v/nestjs-spicedb.svg)](https://www.npmjs.com/package/nestjs-spicedb)
 [![CI](https://github.com/aryeko/nestjs-spicedb/actions/workflows/ci.yml/badge.svg)](https://github.com/aryeko/nestjs-spicedb/actions/workflows/ci.yml)
 [![e2e](https://github.com/aryeko/nestjs-spicedb/actions/workflows/e2e.yml/badge.svg)](https://github.com/aryeko/nestjs-spicedb/actions/workflows/e2e.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -32,7 +33,9 @@ export class DocumentPolicy {
 
 **[Get started](docs/getting-started.md)** with a small app that shares documents.
 
-> The first npm release is being prepared, so the packages can't be installed from npm yet.
+```bash
+npm install nestjs-spicedb @nestjs/authorization
+```
 
 ## Packages
 

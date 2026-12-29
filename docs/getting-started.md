@@ -268,6 +268,6 @@ curl -i localhost:3000/documents/$id -H 'x-user: bob'                       # 40
 
 ## Next steps
 
-- [Time-limited access with caveats](../packages/nestjs-spicedb-sync#setup)
+- [Time-limited access with caveats](../packages/nestjs-spicedb-sync#relationships)
 - [Rules that aren't about relationships, with OPA](../packages/nestjs-spicedb-opa#readme)
 - [A larger example](../examples/smarthome-api), with nested groups, guests and OPA

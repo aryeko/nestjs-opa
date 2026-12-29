@@ -7,8 +7,11 @@
     "authorization",
     "spicedb",
     "zanzibar",
+    "authzed",
     "permissions",
-    "rebac"
+    "rebac",
+    "access-control",
+    "fine-grained-authorization"
   ],
   "homepage": "https://github.com/aryeko/nestjs-spicedb/tree/main/packages/nestjs-spicedb#readme",
   "bugs": "https://github.com/aryeko/nestjs-spicedb/issues",
@@ -53,5 +56,6 @@
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "author": "aryeko (https://github.com/aryeko)"
 }

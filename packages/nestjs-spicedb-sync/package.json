@@ -7,9 +7,12 @@
     "authorization",
     "spicedb",
     "zanzibar",
+    "authzed",
     "typeorm",
     "outbox",
-    "rebac"
+    "transactional-outbox",
+    "rebac",
+    "permissions"
   ],
   "homepage": "https://github.com/aryeko/nestjs-spicedb/tree/main/packages/nestjs-spicedb-sync#readme",
   "bugs": "https://github.com/aryeko/nestjs-spicedb/issues",
@@ -59,5 +62,6 @@
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "author": "aryeko (https://github.com/aryeko)"
 }
