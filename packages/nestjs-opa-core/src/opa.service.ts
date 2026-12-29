@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Injectable } from '@nestjs/common';
-import { OPAClient } from '@styra/opa';
+import { OPAClient } from '@open-policy-agent/opa';
 
 @Injectable()
 export class OpaService {
@@ -18,8 +18,8 @@ export class OpaService {
     if (clientOpts) {
       const tmp = new OPAClient(clientOpts.url, {
         headers: clientOpts.headers,
-        timeout: clientOpts.timeoutMs,
-      } as any);
+        sdk: { timeoutMs: clientOpts.timeoutMs },
+      });
       return tmp.evaluate(path, input as any) as Promise<TResult>;
     }
     return this.client.evaluate(path, input as any) as Promise<TResult>;

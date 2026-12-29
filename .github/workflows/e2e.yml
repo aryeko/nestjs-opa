@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: 20
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -F smarthome-api build
+      - run: pnpm -r build
