@@ -1,12 +1,12 @@
 import { ExecutionContext, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { AuthzModule as CoreAuthzModule, AuthzGuard } from '@arye/nestjs-opa-core';
+import { AuthzModule as CoreAuthzModule, AuthzGuard, type AuthorizeSpec } from '@arye/nestjs-opa-core';
 import { verifyJwt } from '../auth/jwt';
 
 @Module({
   imports: [
     CoreAuthzModule.forRoot({
-      verifyJwt,
+      verifyJwt: (req) => verifyJwt(req as Parameters<typeof verifyJwt>[0]),
       buildInput: (ctx: ExecutionContext, spec: AuthorizeSpec) => {
         const req = ctx.switchToHttp().getRequest();
         return {
@@ -17,11 +17,6 @@ import { verifyJwt } from '../auth/jwt';
       },
     }),
   ],
-  providers: [{ provide: APP_GUARD, useClass: AuthzGuard }],
+  providers: [{ provide: APP_GUARD, useExisting: AuthzGuard }],
 })
 export class AuthzModule {}
-
-interface AuthorizeSpec {
-  action: string;
-  [key: string]: unknown;
-}
