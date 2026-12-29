@@ -163,7 +163,10 @@ describe('outbox sync', () => {
       close: () => client.close(),
     });
 
-    const member = await add('order', 'guest');
+    // Recorded by the other instance, so that this one doesn't deliver it.
+    await connection.manager.insert(AuthzOutbox, { object: 'home:order', relation: 'guest', subject: 'user:bob' });
+    const member = connection.manager.create(Membership, { homeId: 'order', userId: 'bob', role: 'guest' });
+    await connection.manager.save(member);
     const slowRun = slow.flush();
     await writing;
     member.role = 'resident';
@@ -228,5 +231,91 @@ describe('outbox sync', () => {
     await imported!;
     await writer.flush();
     expect(await relations('locked', 'bob')).toEqual(['owner']);
+  });
+
+  describe('right after a commit', () => {
+    // The interval is an hour, so only the commit can trigger these.
+    const reaches = (home: string, expected: string[]) =>
+      expect.poll(() => relations(home, 'bob'), { interval: 10, timeout: 3000 }).toEqual(expected);
+
+    it('delivers changes without a flush', async () => {
+      const member = await add('soon');
+      await reaches('soon', ['guest']);
+      member.role = 'owner';
+      await db.manager.save(member);
+      await reaches('soon', ['owner']);
+      await db.manager.remove(member);
+      await reaches('soon', []);
+    });
+
+    it('waits for the outer transaction', async () => {
+      await db.transaction(async outer => {
+        await outer.transaction(inner => inner.save(inner.create(Membership, { homeId: 'nested', userId: 'bob', role: 'owner' })));
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(await relations('nested', 'bob')).toEqual([]);
+      });
+      await reaches('nested', ['owner']);
+    });
+
+    it('delivers a burst of changes', async () => {
+      const homes = Array.from({ length: 50 }, (_, i) => `burst${i}`);
+      await Promise.all(homes.map(home => add(home)));
+      for (const home of homes) await reaches(home, ['guest']);
+    });
+
+    it('delivers what is saved while another app instance is writing', async () => {
+      let release!: () => void;
+      let started!: () => void;
+      const released = new Promise<void>(resolve => (release = resolve));
+      const writing = new Promise<void>(resolve => (started = resolve));
+      const connection = await new DataSource(database).initialize();
+      const other = new SpiceDbWriterService(connection, {
+        writeRelationships: async () => {
+          started();
+          await released;
+        },
+      });
+      await connection.manager.insert(AuthzOutbox, { object: 'home:other', relation: 'owner', subject: 'user:bob' });
+      const run = other.flush();
+      await writing;
+      await add('meanwhile');
+      await new Promise(resolve => setTimeout(resolve, 100));
+      expect(await relations('meanwhile', 'bob')).toEqual([]);
+      release();
+      await run;
+      await reaches('meanwhile', ['guest']);
+      await other.onModuleDestroy();
+      await connection.destroy();
+    });
+
+    it('does not use up the attempts of a rejected change', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      await add('rejected', 'landlord');
+      const row = () => db.manager.findOneByOrFail(AuthzOutbox, { object: 'home:rejected' });
+      await expect.poll(async () => (await row()).retryCount).toBe(1);
+      for (let i = 0; i < 5; i++) {
+        await add(`after${i}`);
+        await reaches(`after${i}`, ['guest']);
+      }
+      expect(await row()).toMatchObject({ retryCount: 1, failedAt: null });
+      await writer.flush();
+      expect(await row()).toMatchObject({ retryCount: 2 });
+    });
+
+    it('tries once per interval while SpiceDB is down, and then catches up', async () => {
+      const error = vi.spyOn(Logger.prototype, 'error').mockReset().mockImplementation(() => undefined);
+      const client = Reflect.get(writer, 'client') as AuthzedClient;
+      const write = vi.spyOn(client, 'writeRelationships').mockRejectedValue(new Error('unavailable'));
+      await add('outage0');
+      await expect.poll(() => error.mock.calls.length).toBe(1);
+      for (let i = 1; i < 5; i++) await add(`outage${i}`);
+      await new Promise(resolve => setTimeout(resolve, 100));
+      expect(write).toHaveBeenCalledTimes(1);
+      write.mockRestore();
+      await writer.flush(); // as the interval does
+      for (let i = 0; i < 5; i++) await reaches(`outage${i}`, ['guest']);
+      await add('recovered');
+      await reaches('recovered', ['guest']);
+    });
   });
 });
