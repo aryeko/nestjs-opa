@@ -88,6 +88,19 @@ describe('SpiceDbWriterService', () => {
     expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('Gave up on insert'));
   });
 
+  it('does not hold up later batches, or let the rejected change undo a newer one', async () => {
+    const bad = await enqueue('insert', 'bad');
+    await enqueue('insert', 'bob');
+    await enqueue('delete', 'bad');
+    write.mockImplementation(async rels => {
+      if (rels.some(r => r.subject.id === 'bad' && r.operation === 'insert')) throw new RelationshipRejectedError('no');
+    });
+    await writer({ batchSize: 1 }).flush();
+    expect(sent().slice(-2)).toEqual([['insert bob'], ['delete bad']]);
+    expect(await db.manager.findOneBy(AuthzOutbox, { id: bad.id })).toMatchObject({ processedAt: expect.any(Date) });
+    expect(await pending()).toBe(0);
+  });
+
   it('retires a set-aside change once a newer one is applied', async () => {
     const old = await enqueue('insert', 'bob', { failedAt: new Date() });
     const other = await enqueue('insert', 'eve', { failedAt: new Date() });

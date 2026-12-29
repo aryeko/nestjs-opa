@@ -10,19 +10,9 @@ import {
   SoftRemoveEvent,
   UpdateEvent,
 } from 'typeorm';
-import { AuthzOutbox, AuthzOperation } from '../outbox.entity.js';
+import { type Change, enqueue, grantsAccess, tuplesOf } from '../grants.js';
 import { supportsRowLocks } from '../locks.js';
-import { assertValidTuple, tupleKey, type AuthzTuple } from '../tuple.js';
-
-/**
- * Implemented by entities that grant access. Derive tuples from the entity's own
- * columns, such as `homeId`: relations may not be loaded when this runs.
- */
-export interface AuthzTuplable {
-  authzTuples(): AuthzTuple[];
-}
-
-type Change = { tuple: AuthzTuple; operation: AuthzOperation };
+import { tupleKey, type AuthzTuple } from '../tuple.js';
 
 /** Records relationship changes in the outbox, in the transaction that makes them. */
 @EventSubscriber()
@@ -43,7 +33,7 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
     // Only save() passes the id. Query builder inserts include upserts and ON CONFLICT DO NOTHING,
     // which look the same here but may have changed an existing row, or nothing.
     if (entityId === undefined) throw unsupported(metadata, 'insert');
-    await this.enqueue(manager, diff([], await storedTuples(manager, metadata, entity)));
+    await enqueue(manager, diff([], await storedTuples(manager, metadata, entity)));
   }
 
   async beforeUpdate({ queryRunner, manager, metadata, entity, databaseEntity }: UpdateEvent<object>) {
@@ -57,7 +47,7 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
     if (!grantsAccess(metadata) || !entity) return;
     // TypeORM fills columns missing from a partial entity with null, so only the stored row is reliable.
     const after = await storedTuples(manager, metadata, databaseEntity);
-    await this.enqueue(manager, diff(this.previous.get(entity) ?? [], after));
+    await enqueue(manager, diff(this.previous.get(entity) ?? [], after));
     this.previous.delete(entity);
   }
 
@@ -65,7 +55,7 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
     if (!grantsAccess(metadata)) return;
     if (!databaseEntity) throw unsupported(metadata, 'delete');
     assertTransaction(queryRunner, metadata, 'delete');
-    await this.enqueue(manager, diff(await storedTuples(manager, metadata, databaseEntity), []));
+    await enqueue(manager, diff(await storedTuples(manager, metadata, databaseEntity), []));
   }
 
   async beforeSoftRemove(event: SoftRemoveEvent<object>) {
@@ -80,44 +70,8 @@ export class AuthzOutboxSubscriber implements EntitySubscriberInterface {
 
   async afterRecover({ manager, metadata, databaseEntity }: RecoverEvent<object>) {
     if (!grantsAccess(metadata)) return;
-    await this.enqueue(manager, diff([], await storedTuples(manager, metadata, databaseEntity)));
+    await enqueue(manager, diff([], await storedTuples(manager, metadata, databaseEntity)));
   }
-
-  private async enqueue(manager: EntityManager, changes: Change[]) {
-    if (!changes.length) return;
-    const repo = manager.getRepository(AuthzOutbox);
-    const rows = changes.map(({ tuple, operation }) =>
-      repo.create({
-        object: tuple.object,
-        relation: tuple.relation,
-        subject: tuple.subject,
-        caveatName: tuple.caveat?.name ?? null,
-        caveatContext: tuple.caveat?.context ?? null,
-        operation,
-      }),
-    );
-    await repo.save(rows);
-  }
-}
-
-const accessEntities = new WeakMap<EntityMetadata, boolean>();
-
-/** Asks an instance, not the prototype, because `authzTuples` may be a class field. */
-function grantsAccess(metadata: EntityMetadata): boolean {
-  let grants = accessEntities.get(metadata);
-  if (grants === undefined) {
-    grants = typeof (metadata.create() as Partial<AuthzTuplable>).authzTuples === 'function';
-    accessEntities.set(metadata, grants);
-  }
-  return grants;
-}
-
-/** A soft-deleted entity grants nothing. */
-function tuplesOf({ deleteDateColumn }: EntityMetadata, entity: object): AuthzTuple[] {
-  if (deleteDateColumn?.getEntityValue(entity)) return [];
-  const tuples = (entity as AuthzTuplable).authzTuples();
-  tuples.forEach(assertValidTuple);
-  return tuples;
 }
 
 /**
