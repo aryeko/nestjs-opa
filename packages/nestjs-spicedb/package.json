@@ -1,6 +1,6 @@
 {
   "name": "nestjs-spicedb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Permission checks with SpiceDB for NestJS, built on @nestjs/authorization",
   "keywords": [
     "nestjs",
