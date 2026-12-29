@@ -1,6 +1,6 @@
 {
   "name": "nestjs-spicedb-sync",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Keeps SpiceDB relationships in step with your TypeORM entities, through a transactional outbox",
   "keywords": [
     "nestjs",
