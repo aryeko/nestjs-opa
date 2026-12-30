@@ -1,6 +1,6 @@
 /** `node dist/load.js <app|spicedb|openfga|permify> <size>` fills one store with the dataset. */
 import { v1 } from '@authzed/authzed-node';
-import { OpenFgaClient } from '@openfga/sdk';
+import { ClientWriteRequestOnDuplicateWrites, OpenFgaClient } from '@openfga/sdk';
 import { grpc } from '@permify/permify-node';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
@@ -138,6 +138,8 @@ const loaders: Record<string, (data: Dataset) => Promise<void>> = {
           relation,
           object: `${type}:${id}`,
         })),
+        // A write that times out may have worked, and the client tries it again.
+        { conflict: { onDuplicateWrites: ClientWriteRequestOnDuplicateWrites.Ignore } },
       ),
     );
   },
