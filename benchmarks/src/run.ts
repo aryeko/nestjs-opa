@@ -2,7 +2,7 @@
  * Runs the benchmark: `pnpm bench <requests|scale|sync|report|open|down> [--quick]`.
  * Needs Docker. Everything it creates belongs to the compose project `nestjs-spicedb-bench`.
  */
-import { execFile, spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { contenders } from './contenders/index.js';
 import { random } from './dataset.js';
 import { cpuLayout } from './layout.js';
+import { claimResults, codeVersion } from './manifest.js';
 import { writeQuestions } from './questions.js';
 import { writeReport } from './report.js';
 
@@ -81,11 +82,11 @@ function log(message: string) {
 const databases = ['app', 'spicedb', 'openfga', 'permify'];
 const loadedFile = `${dataDirectory}/loaded.json`;
 
-/** Fills every store with a dataset of this size, unless it is already there. */
+/** Fills every store with a dataset of this size, unless this version of the code already did. */
 async function prepare(size: number) {
   await compose(['up', '-d', ...MONITORING]);
-  const loaded = existsSync(loadedFile) ? JSON.parse(readFileSync(loadedFile, 'utf8')).size : undefined;
-  if (loaded === size) return;
+  const wanted = JSON.stringify({ size, ...codeVersion(root) });
+  if (existsSync(loadedFile) && readFileSync(loadedFile, 'utf8') === wanted) return;
   rmSync(loadedFile, { force: true });
   log(`loading ${size.toLocaleString('en')} relationships into every store`);
   await compose(['rm', '-sfv', ...ENGINES, ...APPS, 'monitor', 'postgres-exporter', 'postgres']);
@@ -100,7 +101,7 @@ async function prepare(size: number) {
   await postgres('postgres', 'CHECKPOINT');
   writeQuestions(dataDirectory, size);
   await compose(['up', '-d', ...MONITORING]);
-  writeFileSync(loadedFile, JSON.stringify({ size }));
+  writeFileSync(loadedFile, wanted);
 }
 
 /** Starts one contender from cold, with nothing else running but Postgres and the monitoring. */
@@ -359,7 +360,7 @@ async function main() {
     system: info.OperatingSystem,
     quick,
     layout: cpuLayout(info.NCPU, info.MemTotal),
-    commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim(),
+    ...codeVersion(root),
   };
   const commands: Record<string, () => Promise<void>> = {
     requests,
@@ -376,8 +377,7 @@ async function main() {
     },
   };
   if (!commands[command]) throw new Error(`Use one of: ${Object.keys(commands).join(', ')}`);
-  if (['requests', 'scale', 'sync'].includes(command))
-    writeFileSync(`${resultsDirectory}/machine.json`, JSON.stringify(machine, null, 2));
+  if (['requests', 'scale', 'sync'].includes(command)) claimResults(resultsDirectory, machine);
   await commands[command]();
   if (command !== 'down' && command !== 'open') log(`report: ${writeReport(resultsDirectory)}`);
 }
