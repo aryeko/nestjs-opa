@@ -1,0 +1,259 @@
+# The test bench. `pnpm bench` starts the parts it needs, and pins each to its own CPU cores.
+name: nestjs-spicedb-bench
+
+x-logging: &logging
+  driver: local
+
+services:
+  postgres:
+    image: postgres:17
+    logging: *logging
+    cpuset: ${CPUS_POSTGRES:-3}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${POSTGRES_BUFFERS:-1GB}
+      - -c
+      - max_connections=300
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_wal_size=8GB
+      # SpiceDB asks for it, and it changes nothing for the others.
+      - -c
+      - track_commit_timestamp=on
+    shm_size: 1gb
+    environment:
+      POSTGRES_PASSWORD: bench
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'permify']
+      interval: 1s
+      retries: 60
+
+  spicedb-migrate:
+    image: authzed/spicedb:v1.58.0
+    command: ['datastore', 'migrate', 'head']
+    environment: &spicedb
+      SPICEDB_DATASTORE_ENGINE: postgres
+      SPICEDB_DATASTORE_CONN_URI: postgres://postgres:bench@postgres:5432/spicedb?sslmode=disable
+      SPICEDB_DATASTORE_CONN_POOL_READ_MAX_OPEN: 20
+      SPICEDB_GRPC_PRESHARED_KEY: bench-token
+      SPICEDB_LOG_LEVEL: warn
+      SPICEDB_TELEMETRY_ENDPOINT: ''
+    depends_on: &needs-postgres
+      postgres:
+        condition: service_healthy
+
+  spicedb:
+    image: authzed/spicedb:v1.58.0
+    logging: *logging
+    cpuset: ${CPUS_ENGINE:-2}
+    command: ['serve']
+    environment: *spicedb
+    depends_on:
+      spicedb-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'grpc_health_probe', '-addr=localhost:50051']
+      interval: 1s
+      retries: 60
+
+  openfga-migrate:
+    image: openfga/openfga:v1.23.1
+    command: ['migrate']
+    environment: &openfga
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://postgres:bench@postgres:5432/openfga?sslmode=disable
+      OPENFGA_DATASTORE_MAX_OPEN_CONNS: 20
+      OPENFGA_DATASTORE_METRICS_ENABLED: 'true'
+      OPENFGA_METRICS_ENABLE_RPC_HISTOGRAMS: 'true'
+      OPENFGA_PLAYGROUND_ENABLED: 'false'
+      OPENFGA_LOG_LEVEL: error
+    depends_on: *needs-postgres
+
+  # The defaults: no cache, so answers are always up to date.
+  openfga: &openfga-server
+    image: openfga/openfga:v1.23.1
+    logging: *logging
+    cpuset: ${CPUS_ENGINE:-2}
+    command: ['run']
+    environment: *openfga
+    depends_on:
+      openfga-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/grpc_health_probe', '-addr=:8081']
+      interval: 1s
+      retries: 60
+
+  # With both caches on, as SpiceDB has by default.
+  openfga-cached:
+    <<: *openfga-server
+    networks:
+      default:
+        aliases: [openfga]
+    environment:
+      <<: *openfga
+      OPENFGA_CHECK_CACHE_LIMIT: 1000000
+      OPENFGA_CHECK_QUERY_CACHE_ENABLED: 'true'
+      OPENFGA_CHECK_ITERATOR_CACHE_ENABLED: 'true'
+
+  permify: &permify-server
+    image: permify/permify:v1.7.6
+    logging: *logging
+    cpuset: ${CPUS_ENGINE:-2}
+    command: &permify
+      - serve
+      - --database-engine=postgres
+      - --database-uri=postgres://postgres:bench@postgres:5432/permify
+      - --database-max-connections=20
+      - --server-rate-limit=1000000
+      - --log-level=error
+      - --meter-enabled
+      - --meter-insecure
+      - --meter-endpoint=prometheus:9090
+      - --meter-urlpath=/api/v1/otlp/v1/metrics
+      - --meter-interval=5
+    depends_on: *needs-postgres
+    healthcheck:
+      test: ['CMD', 'grpc_health_probe', '-addr=localhost:3478']
+      interval: 1s
+      retries: 60
+
+  # Its cache is on by default, but holds only 10 MiB.
+  permify-cached:
+    <<: *permify-server
+    networks:
+      default:
+        aliases: [permify]
+    environment:
+      PERMIFY_SERVICE_PERMISSION_CACHE_MAX_COST: 1GiB
+      PERMIFY_SERVICE_PERMISSION_CACHE_NUMBER_OF_COUNTERS: 10000000
+
+  cerbos:
+    image: cerbos/cerbos:0.58.0
+    logging: *logging
+    cpuset: ${CPUS_ENGINE:-2}
+    command: ['server', '--set=storage.disk.directory=/policies', '--set=telemetry.disabled=true', '--log-level=error']
+    volumes:
+      - ./schemas/cerbos:/policies:ro
+    healthcheck:
+      test: ['CMD', '/cerbos', 'healthcheck']
+      interval: 1s
+      retries: 60
+
+  opa:
+    image: openpolicyagent/opa:1.22.4-static
+    logging: *logging
+    cpuset: ${CPUS_ENGINE:-2}
+    command: ['run', '--server', '--addr=0.0.0.0:8181', '--log-level=error', '/policy']
+    volumes:
+      - ./schemas/opa:/policy:ro
+
+  app-1: &app
+    image: node:24-slim
+    logging: *logging
+    cpuset: ${CPUS_APP_1:-1}
+    working_dir: /workspace/benchmarks
+    command: ['node', '--max-old-space-size=${APP_HEAP_MB:-4096}', 'dist/main.js']
+    environment:
+      CONTENDER: ${CONTENDER:-nestjs-spicedb}
+      NODE_ENV: production
+    volumes:
+      - ..:/workspace:ro
+    depends_on: *needs-postgres
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/metrics').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 300
+  app-2:
+    <<: *app
+    cpuset: ${CPUS_APP_2:-1}
+  app-3:
+    <<: *app
+    cpuset: ${CPUS_APP_3:-1}
+  app-4:
+    <<: *app
+    cpuset: ${CPUS_APP_4:-1}
+
+  # For loading data and for the sync tests. Not running during the request tests.
+  tools:
+    <<: *app
+    cpuset: ${CPUS_TOOLS:-1}
+    command: ['true']
+    healthcheck: { disable: true }
+
+  monitor:
+    <<: *app
+    cpuset: ${CPUS_MONITORING:-0}
+    command: ['node', 'dist/monitor.js']
+    volumes:
+      - ..:/workspace:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  k6:
+    image: grafana/k6:2.4.0
+    cpuset: ${CPUS_LOAD:-0}
+    user: '0'
+    environment:
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM: 'true'
+      K6_NO_USAGE_REPORT: 'true'
+    volumes:
+      - ./k6:/scripts:ro
+      - ./.data:/data
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    logging: *logging
+    cpuset: ${CPUS_MONITORING:-0}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.retention.time=90d
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    ports:
+      - '127.0.0.1:${PROMETHEUS_PORT:-9490}:9090'
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    logging: *logging
+    cpuset: ${CPUS_MONITORING:-0}
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/bench.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3300}:3000'
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    logging: *logging
+    cpuset: ${CPUS_MONITORING:-0}
+    environment:
+      DATA_SOURCE_NAME: postgres://postgres:bench@postgres:5432/postgres?sslmode=disable
+    depends_on: *needs-postgres
+
+volumes:
+  postgres:
+  prometheus:

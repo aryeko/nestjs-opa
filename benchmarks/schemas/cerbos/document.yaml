@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://api.cerbos.dev/latest/cerbos/policy/v1/Policy.schema.json
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: document
+  version: default
+  rules:
+    # The app sends who may view the document or a folder above it, and who the user is.
+    - actions: ['view']
+      effect: EFFECT_ALLOW
+      roles: ['user']
+      condition:
+        match:
+          expr: hasIntersection(R.attr.viewers, P.attr.subjects)

@@ -1,0 +1,29 @@
+global:
+  scrape_interval: 5s
+
+otlp:
+  promote_resource_attributes: [service.name]
+
+scrape_configs:
+  - job_name: app
+    static_configs:
+      - targets: ['app-1:3000', 'app-2:3000', 'app-3:3000', 'app-4:3000']
+  - job_name: spicedb
+    static_configs:
+      - targets: ['spicedb:9090']
+  - job_name: openfga
+    static_configs:
+      - targets: ['openfga:2112']
+  - job_name: cerbos
+    metrics_path: /_cerbos/metrics
+    static_configs:
+      - targets: ['cerbos:3592']
+  - job_name: opa
+    static_configs:
+      - targets: ['opa:8181']
+  - job_name: postgres
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+  - job_name: monitor
+    static_configs:
+      - targets: ['monitor:3000']

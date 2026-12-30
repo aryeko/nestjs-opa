@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
   - 'examples/*'
+  - 'benchmarks'
 
 # Its install script only checks a version range.
 allowBuilds:
