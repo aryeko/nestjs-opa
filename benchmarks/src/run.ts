@@ -343,6 +343,8 @@ async function sync() {
         .filter((line) => line.startsWith('RESULT '))
         .map((line) => JSON.parse(line.slice(7))),
     );
+    const unexpected = logs.join('\n').match(/^\w*Error: .*$/gm);
+    if (unexpected) log(`${unexpected.length} unexpected errors in the apps, such as: ${unexpected[0]}`);
     await docker(['rm', '-f', ...names]);
     return { ...result, churn: errors };
   }

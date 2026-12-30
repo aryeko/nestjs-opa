@@ -15,6 +15,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzOutbox, SpiceDbSyncModule, type AuthzTuplable } from 'nestjs-spicedb-sync';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Column, DataSource, Entity, PrimaryColumn } from 'typeorm';
@@ -72,9 +73,11 @@ async function start(mode: Mode) {
   return { app, db: app.get(DataSource) };
 }
 
+/** Unique for each start of each app. The process id is not: it is 1 in every container. */
+const writer = randomUUID();
 let counter = 0;
 const newShare = () => ({
-  documentId: `${process.pid}-${Date.now().toString(36)}-${counter++}`,
+  documentId: `${writer}-${counter++}`,
   userId: `u${counter % 100}`,
 });
 
