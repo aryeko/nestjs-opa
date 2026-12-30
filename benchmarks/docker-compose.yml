@@ -72,6 +72,8 @@ services:
       OPENFGA_METRICS_ENABLE_RPC_HISTOGRAMS: 'true'
       OPENFGA_PLAYGROUND_ENABLED: 'false'
       OPENFGA_LOG_LEVEL: error
+      # Only the loading writes this much at once.
+      OPENFGA_MAX_TUPLES_PER_WRITE: 1000
     depends_on: *needs-postgres
 
   # The defaults: no cache, so answers are always up to date.

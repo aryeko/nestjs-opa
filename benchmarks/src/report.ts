@@ -8,6 +8,8 @@ interface Phase {
   p50: number;
   p95: number;
   p99: number;
+  /** The share of answers that were wrong or an error. */
+  wrong: number;
 }
 
 interface RequestResult {
@@ -56,14 +58,14 @@ function table(header: string[], rows: string[][]): string {
 }
 
 /** The highest step at which nearly every request was sent and answered in time, with every lower step passing too. */
-export function highestRate({ phases, wrong }: Pick<RequestResult, 'phases' | 'wrong'>): number {
+export function highestRate({ phases }: Pick<RequestResult, 'phases'>): number {
   let best = 0;
   const steps = Object.entries(phases)
     .filter(([name]) => name.startsWith('step_'))
     .map(([, phase]) => phase)
     .sort((a, b) => a.rate - b.rate);
   for (const step of steps) {
-    if (step.p99 > LIMIT_MS || step.achieved < step.rate * 0.98 || wrong > 0.01) break;
+    if (step.p99 > LIMIT_MS || step.achieved < step.rate * 0.98 || step.wrong > 0.01) break;
     best = step.rate;
   }
   return best;

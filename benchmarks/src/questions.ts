@@ -13,6 +13,6 @@ export function writeQuestions(directory: string, size: number) {
     );
   write(
     'pages',
-    data.pages(1000).map(({ user, documents, allowed }) => [user, documents.join(','), allowed.length]),
+    data.pages(1000).map(({ user, documents, allowed }) => [user, documents.join(','), allowed.map(String)]),
   );
 }

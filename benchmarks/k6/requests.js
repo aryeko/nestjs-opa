@@ -27,11 +27,13 @@ const phases = [
 ].filter((phase) => phase.seconds > 0);
 
 const times = {};
+const wrong = {};
 const scenarios = {};
 const thresholds = {};
 let start = 0;
 for (const phase of phases) {
   times[phase.name] = new Trend(`time_${phase.name}`, true);
+  wrong[phase.name] = new Rate(`wrong_${phase.name}`);
   thresholds[`dropped_iterations{scenario:${phase.name}}`] = ['count>=0']; // makes k6 report it per phase
   scenarios[phase.name] = {
     executor: 'constant-arrival-rate',
@@ -56,14 +58,15 @@ export const options = {
   tags: { contender: __ENV.CONTENDER, size: __ENV.SIZE, round: __ENV.ROUND, instances: String(targets.length) },
 };
 
-const wrong = new Rate('wrong');
+const allWrong = new Rate('wrong');
 const failed = new Counter('failed');
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
-function finish(response, expected) {
+function finish(response, right) {
   times[exec.scenario.name].add(response.timings.duration);
   if (response.status >= 500 || response.status === 0) failed.add(1);
-  wrong.add(strict && response.status !== expected);
+  wrong[exec.scenario.name].add(strict && !right);
+  allWrong.add(strict && !right);
   check(response, { answered: (r) => r.status === 200 || r.status === 403 });
 }
 
@@ -71,13 +74,19 @@ export function one() {
   const depth = __ENV.DEPTH || any(['1', '3', '10']);
   const [user, document, allowed] = any(depths[depth]);
   const url = `${any(targets)}/documents/${document}`;
-  finish(http.get(url, { headers: { 'x-user': String(user) }, tags: { name: 'one' } }), allowed ? 200 : 403);
+  const response = http.get(url, { headers: { 'x-user': String(user) }, tags: { name: 'one' } });
+  finish(response, response.status === (allowed ? 200 : 403));
 }
 
 export function page() {
-  const [user, documents] = any(pages);
+  const [user, documents, allowed] = any(pages);
   const url = `${any(targets)}/documents?ids=${documents}`;
-  finish(http.get(url, { headers: { 'x-user': String(user) }, tags: { name: 'page' } }), 200);
+  const response = http.get(url, {
+    headers: { 'x-user': String(user) },
+    tags: { name: 'page' },
+    responseType: 'text',
+  });
+  finish(response, response.status === 200 && response.body === JSON.stringify(allowed));
 }
 
 export function handleSummary({ metrics }) {
@@ -100,6 +109,7 @@ export function handleSummary({ metrics }) {
       p95,
       p99,
       max,
+      wrong: metrics[`wrong_${phase.name}`].values.rate,
     };
   }
   return { [`/data/${__ENV.OUTPUT}`]: JSON.stringify(result, null, 2) };

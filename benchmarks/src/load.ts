@@ -131,7 +131,7 @@ const loaders: Record<string, (data: Dataset) => Promise<void>> = {
     const setup = new OpenFgaClient({ apiUrl: openfgaUrl, storeId });
     const { authorization_model_id } = await setup.writeAuthorizationModel(JSON.parse(schema('openfga.json')));
     const client = new OpenFgaClient({ apiUrl: openfgaUrl, storeId, authorizationModelId: authorization_model_id });
-    await inParallel(data, 100, (batch) =>
+    await inParallel(data, 1000, (batch) =>
       client.writeTuples(
         batch.map(({ type, id, relation, subject }) => ({
           user: `${subject.type}:${subject.id}${subject.relation && `#${subject.relation}`}`,

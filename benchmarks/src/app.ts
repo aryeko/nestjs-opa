@@ -65,7 +65,11 @@ class DocumentsController {
   @Get()
   @Can(DocumentPolicy, 'list')
   list(@Req() { user }: { user: User }, @Query('ids') ids: string) {
-    return this.policy.visible(user, ids.split(','));
+    // Only numbers get through, because the answer repeats them.
+    return this.policy.visible(
+      user,
+      ids.split(',').map((id) => String(Number(id))),
+    );
   }
 
   @Get(':id')

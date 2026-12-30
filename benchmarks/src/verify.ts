@@ -36,11 +36,11 @@ for (const depth of DEPTHS)
     if (response.status !== (allowed ? 200 : 403))
       return `user ${user}, document ${document}: got ${response.status}, expected ${allowed ? 200 : 403}`;
   });
-await ask<[number, string, number]>(read('pages').slice(0, 300), 2, async ([user, documents, allowed]) => {
+await ask<[number, string, string[]]>(read('pages').slice(0, 300), 2, async ([user, documents, allowed]) => {
   const response = await get(`/documents?ids=${documents}`, user);
   const visible = await response.json();
   if (!response.ok) return `user ${user}, a page: got ${response.status}`;
-  if (visible.length !== allowed) return `user ${user}, a page: got ${visible.length}, expected ${allowed}`;
+  if (String(visible) !== String(allowed)) return `user ${user}, a page: got ${visible}, expected ${allowed}`;
 });
 
 if (wrong.length) {
