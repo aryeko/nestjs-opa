@@ -30,7 +30,7 @@ pnpm bench sync       # what a save costs, and what is lost in a failure
 
 Add `--quick` for a trial of a few minutes. An interrupted run continues where it stopped. `--only=sql,nestjs-spicedb` picks contenders, and `scale --sizes=10000000` picks data sizes.
 
-The report and the raw results are in `.data/results`. While it runs, [Grafana](http://localhost:3300) shows what every part is doing. `pnpm bench open` opens it again later, and `pnpm bench down` removes everything, including the metrics.
+The report and the raw results are in `.data/results`. While it runs, [Grafana](http://localhost:3300) shows what every part is doing. Only this computer can open it, unless you start the benchmark with `GRAFANA_HOST=0.0.0.0`, which lets everyone on your network view it without a password. `pnpm bench open` opens it again later, and `pnpm bench down` removes everything, including the metrics.
 
 ## How it is measured
 

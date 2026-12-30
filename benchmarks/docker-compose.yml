@@ -246,7 +246,7 @@ services:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - '127.0.0.1:${GRAFANA_PORT:-3300}:3000'
+      - '${GRAFANA_HOST:-127.0.0.1}:${GRAFANA_PORT:-3300}:3000'
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.21.1
