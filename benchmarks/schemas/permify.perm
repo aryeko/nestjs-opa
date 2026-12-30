@@ -1,0 +1,17 @@
+entity user {}
+
+entity group {
+  relation member @user
+}
+
+entity folder {
+  relation parent @folder
+  relation viewer @user @group#member
+  permission view = viewer or parent.view
+}
+
+entity document {
+  relation parent @folder
+  relation viewer @user @group#member
+  permission view = viewer or parent.view
+}
