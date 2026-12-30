@@ -1,3 +1,4 @@
+/* global __ENV, open */
 // Asks the app questions at a fixed rate, one phase after the other, then steps up the rate.
 import { check } from 'k6';
 import { SharedArray } from 'k6/data';
