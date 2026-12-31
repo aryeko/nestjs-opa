@@ -1,6 +1,8 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { cpuLayout } from '../src/layout.js';
-import { highestRate, median } from '../src/report.js';
+import { highestRate, median, writeReport } from '../src/report.js';
 
 const step = (rate: number, p99: number, achieved = rate) => ({
   rate,
@@ -44,4 +46,30 @@ it('gives the app, the engine and Postgres separate cores', () => {
     const { CPUS_LOAD, CPUS_APP_1, CPUS_ENGINE, CPUS_POSTGRES } = cpuLayout(cpus, 16 * 1024 ** 3);
     expect(new Set([CPUS_LOAD, CPUS_APP_1, CPUS_ENGINE, CPUS_POSTGRES]).size).toBe(4);
   }
+});
+
+it('does not mix changes measured with different amounts of data', () => {
+  const directory = mkdtempSync(`${tmpdir()}/report-`);
+  mkdirSync(`${directory}/changes`);
+  for (const size of [10_000, 1_000_000]) {
+    const change = { took: 1, outdated: size / 1000, never: false };
+    const result = {
+      contender: 'sql',
+      size,
+      instances: 2,
+      failed: 0,
+      before: { p95: 1 },
+      during: { p95: 1, p99: 1, wrong: 0 },
+      changes: [
+        { kind: 'grant', ...change },
+        { kind: 'revoke', ...change },
+      ],
+    };
+    writeFileSync(`${directory}/changes/${size}.json`, JSON.stringify(result));
+  }
+  const [, small, large] = readFileSync(writeReport(directory), 'utf8').split('\n## Changes, ');
+  expect(small).toMatch(/^10,000 relationships/);
+  expect(small).toContain('| sql | 1 | 100% | 10.0 |');
+  expect(large).toMatch(/^1,000,000 relationships/);
+  expect(large).toContain('| sql | 1 | 100% | 1000.0 |');
 });

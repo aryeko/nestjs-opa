@@ -6,7 +6,7 @@ import { openfgaUrl } from '../env.js';
 export const OPENFGA_STORE = 'bench';
 
 export class OpenFgaEngine implements Engine, OnModuleInit {
-  private client!: OpenFgaClient;
+  protected client!: OpenFgaClient;
 
   async onModuleInit() {
     const { stores } = await new OpenFgaClient({ apiUrl: openfgaUrl }).listStores({ name: OPENFGA_STORE });

@@ -1,5 +1,5 @@
 /**
- * Runs the benchmark: `pnpm bench <requests|scale|sync|report|open|down> [--quick]`.
+ * Runs the benchmark: `pnpm bench <requests|scale|changes|sync|report|open|down> [--quick]`.
  * Needs Docker. Everything it creates belongs to the compose project `nestjs-spicedb-bench`.
  */
 import { execFile } from 'node:child_process';
@@ -7,7 +7,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { changingContenders } from './contenders/changing.js';
 import { contenders } from './contenders/index.js';
+import type { Change } from './changes.js';
 import { random } from './dataset.js';
 import { cpuLayout } from './layout.js';
 import { claimResults, codeVersion } from './manifest.js';
@@ -20,7 +22,11 @@ const resultsDirectory = `${dataDirectory}/results${process.argv.includes('--qui
 const quick = process.argv.includes('--quick');
 const project = 'nestjs-spicedb-bench';
 
-const ENGINES = [...new Set(Object.values(contenders).flatMap((contender) => contender.services))];
+const ENGINES = [
+  ...new Set(
+    [...Object.values(contenders), ...Object.values(changingContenders)].flatMap((contender) => contender.services),
+  ),
+];
 const APPS = ['app-1', 'app-2', 'app-3', 'app-4'];
 const MONITORING = ['prometheus', 'grafana', 'postgres-exporter', 'monitor'];
 
@@ -62,13 +68,13 @@ async function docker(args: string[], env: Record<string, string> = {}): Promise
   }
 }
 const compose = (args: string[], env?: Record<string, string>) => docker(['compose', ...args], env);
-const tool = (args: string[], env: Record<string, string> = {}) =>
+const tool = (args: string[], env: Record<string, string> = {}, service = 'tools') =>
   compose([
     'run',
     '--rm',
     '-T',
     ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
-    'tools',
+    service,
     'node',
     ...args,
   ]);
@@ -105,12 +111,12 @@ async function prepare(size: number) {
 }
 
 /** Starts one contender from cold, with nothing else running but Postgres and the monitoring. */
-async function startContender(name: string, instances: number): Promise<string[]> {
-  const { services } = contenders[name];
+async function startContender(name: string, instances: number, changing = false): Promise<string[]> {
+  const { services } = (changing ? changingContenders : contenders)[name];
   const apps = APPS.slice(0, instances);
   await compose(['rm', '-sf', ...ENGINES, ...APPS]);
   if (services.length) await compose(['up', '-d', '--wait', ...services]);
-  await compose(['up', '-d', '--wait', ...apps], { CONTENDER: name });
+  await compose(['up', '-d', '--wait', ...apps], { CONTENDER: name, CHANGING: changing ? '1' : '0' });
   return apps;
 }
 
@@ -202,6 +208,11 @@ function only(names: string[]): string[] {
   return option ? names.filter((name) => option.split(',').includes(name)) : names;
 }
 
+function sizesOption(): number[] | undefined {
+  const option = process.argv.find((arg) => arg.startsWith('--sizes='))?.slice('--sizes='.length);
+  return option?.split(',').map(Number);
+}
+
 async function requests() {
   const size = quick ? 10_000 : 1_000_000;
   const names = only(Object.keys(contenders));
@@ -231,8 +242,7 @@ async function scale() {
           steps: count === 1 ? STEPS : [...STEPS, ...(quick ? [] : [10_000, 12_000, 16_000])],
           settings: { MIXED_SECONDS: 10, DEPTH_SECONDS: 0, PAGE_SECONDS: 0 },
         });
-  const option = process.argv.find((arg) => arg.startsWith('--sizes='))?.slice('--sizes='.length);
-  const sizes = option ? option.split(',').map(Number) : quick ? [100_000] : [10_000, 100_000, 1_000_000];
+  const sizes = sizesOption() ?? (quick ? [100_000] : [10_000, 100_000, 1_000_000]);
   for (const size of sizes) {
     await prepare(size);
     for (const name of names) await verify(name);
@@ -250,14 +260,59 @@ async function scale() {
   }
 }
 
+function resultIn(output: string) {
+  const line = output.split('\n').find((candidate) => candidate.startsWith('RESULT '));
+  if (!line) throw new Error(`No result in:\n${output}`);
+  return JSON.parse(line.slice('RESULT '.length));
+}
+
+/** Documents are shared and unshared while every instance serves requests. */
+async function changes() {
+  const size = sizesOption()?.[0] ?? (quick ? 10_000 : 1_000_000);
+  const instances = quick ? 2 : 4;
+  const names = only(Object.keys(changingContenders));
+  await prepare(size);
+  // If this is interrupted, a share may stay behind. The next run then loads everything again.
+  const loaded = readFileSync(loadedFile, 'utf8');
+  rmSync(loadedFile);
+  await tool(['dist/changes.js', 'setup']);
+  mkdirSync(`${resultsDirectory}/changes`, { recursive: true });
+  for (let round = 1; round <= (quick ? 1 : 3); round++)
+    for (const contender of shuffled(names, round)) {
+      const file = `${resultsDirectory}/changes/${size}-${instances}-${contender}-${round}.json`;
+      if (existsSync(file)) continue;
+      const apps = await startContender(contender, instances, true);
+      const result = resultIn(
+        await tool(
+          ['dist/changes.js', 'run'],
+          {
+            TARGETS: apps.map((app) => `http://${app}:3000`).join(','),
+            SIZE: String(size),
+            ROUND: String(round),
+            RATE: quick ? '100' : '200',
+            VISITORS: quick ? '10' : '20',
+            WARMUP_SECONDS: quick ? '3' : '20',
+            QUIET_SECONDS: quick ? '5' : '20',
+            SECONDS: quick ? '1' : '120',
+          },
+          'visitors',
+        ),
+      );
+      writeFileSync(file, JSON.stringify({ contender, size, round, instances, ...result }, null, 2));
+      const revokes = (result.changes as Change[]).filter((change) => change.kind === 'revoke');
+      log(
+        `${contender}, round ${round}: after ${revokes.length} revokes, the user still got in for up to ` +
+          `${Math.max(...revokes.map((change) => change.outdated)).toFixed(0)} ms; others' p95 ` +
+          `${result.before.p95.toFixed(2)} ms before and ${result.during.p95.toFixed(2)} ms during` +
+          (result.failed || result.during.wrong ? `, ${result.failed} failed, ${result.during.wrong} wrong` : ''),
+      );
+    }
+  writeFileSync(loadedFile, loaded);
+}
+
 type Fault = 'none' | 'spicedb down' | 'app killed';
 
 async function sync() {
-  const parse = (output: string) => {
-    const line = output.split('\n').find((candidate) => candidate.startsWith('RESULT '));
-    if (!line) throw new Error(`No result in:\n${output}`);
-    return JSON.parse(line.slice('RESULT '.length));
-  };
   mkdirSync(`${resultsDirectory}/sync`, { recursive: true });
   const save = (name: string, value: object) =>
     writeFileSync(`${resultsDirectory}/sync/${name}.json`, JSON.stringify(value, null, 2));
@@ -281,7 +336,7 @@ async function sync() {
       const name = `${command}-${mode}-${round}`;
       if (done(name)) continue;
       await tool(['dist/sync.js', 'setup']);
-      const result = parse(await tool(['dist/sync.js', command, mode]));
+      const result = resultIn(await tool(['dist/sync.js', command, mode]));
       save(name, { command, mode, round, ...result });
       log(`${command}, ${mode}, round ${round}: p50 ${result.p50.toFixed(2)} ms, p95 ${result.p95.toFixed(2)} ms`);
     }
@@ -335,7 +390,7 @@ async function sync() {
         await sleep(3000);
       }
     await sleep(Math.max(0, until - Date.now()) + 1000);
-    const result = parse(await tool(['dist/sync.js', 'compare'], { PATIENCE_SECONDS: '60' }));
+    const result = resultIn(await tool(['dist/sync.js', 'compare'], { PATIENCE_SECONDS: '60' }));
     const logs = await Promise.all(names.map((name) => docker(['logs', name])));
     const errors = logs.flatMap((text) =>
       text
@@ -367,6 +422,7 @@ async function main() {
   const commands: Record<string, () => Promise<void>> = {
     requests,
     scale,
+    changes,
     sync,
     async report() {},
     async open() {
@@ -379,7 +435,7 @@ async function main() {
     },
   };
   if (!commands[command]) throw new Error(`Use one of: ${Object.keys(commands).join(', ')}`);
-  if (['requests', 'scale', 'sync'].includes(command)) claimResults(resultsDirectory, machine);
+  if (['requests', 'scale', 'changes', 'sync'].includes(command)) claimResults(resultsDirectory, machine);
   await commands[command]();
   if (command !== 'down' && command !== 'open') log(`report: ${writeReport(resultsDirectory)}`);
 }

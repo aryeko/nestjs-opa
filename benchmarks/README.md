@@ -27,6 +27,7 @@ pnpm install && pnpm build
 cd benchmarks
 pnpm bench requests   # time per check, by depth, pages of 50, highest rate
 pnpm bench scale      # 1, 2 and 4 app instances, then more and more data
+pnpm bench changes    # how long a user still gets in after losing access, with 4 app instances
 pnpm bench sync       # what a save costs, and what is lost in a failure
 ```
 
@@ -40,6 +41,20 @@ The report and the raw results are in `.data/results`. While it runs, [Grafana](
 - **Same resources.** The app, the engine and Postgres each have [their own CPU cores](src/layout.ts). Only one engine runs at a time.
 - **Fixed rate.** k6 sends requests on schedule, also when answers are slow.
 - **Repeats.** Contenders take turns in a different order each round, and each starts cold and gets the same warm-up. The report shows the median, with the lowest and highest.
+
+### When permissions change
+
+`pnpm bench changes` shares documents with users and takes them away again, about once a second, while 4 app instances serve requests. The users keep trying on every instance. An answer counts as outdated if its request was sent after the app confirmed the change.
+
+[Each contender](src/contenders/changing.ts) saves the share in the app's database, and then:
+
+| Name                                        |                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `sql`                                       | Nothing: checks read the same table                                                 |
+| `casbin-reload`                             | Tells every instance to load everything again, with Casbin's own Redis watcher      |
+| `casbin-messages`                           | Sends the change itself through Redis, with code that you write and maintain        |
+| `openfga`, `permify` and the `-cached` ones | Writes to the engine before it confirms. A crash in between leaves the engine wrong |
+| `nestjs-spicedb`, `nestjs-spicedb-fresh`    | Confirms at once. `nestjs-spicedb-sync` then sends the change, also after a crash   |
 
 ## What it can't show
 

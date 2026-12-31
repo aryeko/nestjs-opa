@@ -13,5 +13,6 @@ export const openfgaUrl = env.OPENFGA_URL ?? 'http://openfga:8080';
 export const permifyEndpoint = env.PERMIFY_ENDPOINT ?? 'permify:3478';
 export const cerbosEndpoint = env.CERBOS_ENDPOINT ?? 'cerbos:3593';
 export const opaUrl = env.OPA_URL ?? 'http://opa:8181';
+export const redisUrl = env.REDIS_URL ?? 'redis://redis:6379';
 /** Connections to Postgres, for the app and for each engine. */
 export const POOL_SIZE = 20;
