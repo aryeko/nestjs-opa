@@ -10,19 +10,21 @@ Measured on 30 December 2026 with version 0.1.1 of the packages. [The README](RE
 
 - **No lost changes.** In 12 runs with SpiceDB down or an app killed, SpiceDB ended up matching the database every time. Writing to SpiceDB after the commit left 4,850 wrong permissions in the same tests.
 - **No measurable overhead.** One check takes 3.06 ms at p95, against 3.05 ms with SpiceDB's own client.
-- **Pages.** Checking 50 documents takes 9.07 ms at p95, against 20.7 ms with OpenFGA and 23.6 ms with Permify.
+- **Pages.** Checking 50 documents takes 9.07 ms at p95, against 20.7 ms with OpenFGA and 23.6 ms with Permify. SQL, Casbin and Cerbos are faster here too.
 - **More data.** p95 is the same at 10,000 and at 1,000,000 relationships.
 
 **Where others do better**
 
-- **One check.** SQL, Casbin and Cerbos are faster, and OpenFGA is about level.
+- **One check.** SQL, Casbin and Cerbos are faster. OpenFGA is slightly faster, at 2.88 ms.
 - **Requests per second.** One SpiceDB server stopped at 2,000 to 3,000 here, and more app instances didn't change that. SQL, Casbin, Cerbos, Permify and OpenFGA with its caches on went higher.
 - **With OPA.** `nestjs-spicedb-opa` asks OPA once per document, so a page of 50 takes 21.7 ms.
 - **New grants.** A new grant takes 1.55 ms to work with the sync package, against 1.24 ms when written after the commit.
 
 ## Setup
 
-One Apple M5 Max with 18 cores, running Docker Desktop with all 18 cores and 25 GB of memory. The load generator had 3 cores, each app instance 1, the engine 4 and Postgres 4. Each engine could open 20 connections to Postgres.
+One Apple M5 Max with 18 cores, running Docker Desktop with all 18 cores and 25 GB of memory. The load generator had 3 cores, each app instance 1, the engine 4 and Postgres 4. SpiceDB (for reads), OpenFGA and Permify could each open 20 connections to Postgres. With SQL, CASL and Cerbos, the app reads from Postgres itself, and each app instance could open 20. With 4 instances that makes 80, which may help them in the scale test.
+
+The times were measured at 200 checks per second, and 20 per second for pages. The highest rate was found by raising the rate every 5 seconds. Such short steps make results near the limit vary.
 
 SpiceDB 1.58.0, OpenFGA 1.23.1, Permify 1.7.6, Cerbos 0.58.0, OPA 1.22.4, Postgres 17 and Node 24. Requests and scale ran on commit `a11ba34`, and sync on `b17c23a`, both in [#23](https://github.com/aryeko/nestjs-spicedb/pull/23).
 
@@ -138,7 +140,7 @@ Casbin is fast because each app instance holds every relationship in its own mem
 | permify        | 8000 | 12000 | 16000 |
 | sql            | 8000 | 16000 | 16000 |
 
-The highest rate asked for is 8000 with 1 instance and 16000 with more. `nestjs-spicedb` and `permify` with 1 instance sit right at the limit, so they differ from the request test, which found 3000 and 5000. SpiceDB used about 2.8 of its 4 cores at its highest rate, and what holds it back is not known yet.
+The highest rate asked for is 8000 with 1 instance and 16000 with more. `nestjs-spicedb` and `permify` with 1 instance sit right at the limit, so they differ from the request test, which found 3000 and 5000. Pushed past its limit, SpiceDB used up to about 3 of its 4 cores, and what holds it back is not known yet.
 
 ## Sync
 
@@ -175,4 +177,4 @@ The highest rate asked for is 8000 with 1 instance and 16000 with more. `nestjs-
 | spicedb down | 3    | after-commit | 19888 | 2314           | 1316                      | never                    |
 | spicedb down | 3    | outbox       | 60317 | 0              | 0                         | 6.0                      |
 
-The time to match counts from when the apps stopped saving. "Never" means that it still didn't match after 60 seconds.
+The time to match counts from the start of the comparison, a second or two after the apps stopped saving. "Never" means that it still didn't match after 60 seconds.
