@@ -16,6 +16,8 @@ Every contender runs in the same app, behind the same `@Can()` routes. Only [the
 | `spicedb-raw`, `spicedb-raw-bulk`     | SpiceDB's own client, with a single check and with a bulk request for one   |
 | `nestjs-spicedb`, `-fresh` and `-opa` | Our package, with its defaults, with `fullyConsistent`, and with OPA on top |
 
+See [the results](RESULTS.md).
+
 ## Run it
 
 You need Docker with at least 4 CPU cores and 16 GB of memory, and Node 22.13 or later. With 16 cores or more, each part gets several, and the test with 4 app instances means something.

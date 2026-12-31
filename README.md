@@ -63,6 +63,16 @@ Each works without the others. They are ESM only.
 
 SpiceDB may answer from data that is a few seconds old, so a revoked grant can linger briefly. The [`fullyConsistent`](packages/nestjs-spicedb#readme) option avoids that and makes checks slower.
 
+## Benchmarks
+
+We compared it with plain SQL, CASL, Casbin, Cerbos, OpenFGA and Permify in the same NestJS app, with 1,000,000 relationships:
+
+- With SpiceDB down or an app killed, `nestjs-spicedb-sync` lost no changes. Writing to SpiceDB after the commit left thousands of wrong permissions.
+- A check takes 3.06 ms at p95, the same as SpiceDB's own client. SQL, Casbin and Cerbos are faster.
+- A page of 50 checks takes 9.07 ms at p95, less than half the time of OpenFGA or Permify. Several others handle more requests per second.
+
+[All results](benchmarks/RESULTS.md), including where others do better, and [how to run it](benchmarks).
+
 ## Is it for you?
 
 SpiceDB is a service you have to run. It pays off when access is inherited through several levels, or when several services share the same permissions. If your rules fit in one app and one database, policy classes in plain TypeScript are simpler. You can move them to SpiceDB later without changing your routes.
