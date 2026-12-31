@@ -3,16 +3,18 @@ import {
   Controller,
   type DynamicModule,
   type ExecutionContext,
+  Delete,
   Get,
   Inject,
   Module,
   Param,
+  Post,
   Query,
   Req,
 } from '@nestjs/common';
 import { collectDefaultMetrics, Histogram, register } from 'prom-client';
 import type { Contender } from './contenders/index.js';
-import { ENGINE, type Engine } from './engine.js';
+import { type ChangingEngine, ENGINE, type Engine } from './engine.js';
 
 interface User {
   id: string;
@@ -79,13 +81,31 @@ class DocumentsController {
   }
 }
 
+/** Only for the test in which permissions change. */
+@Controller('documents/:id/viewers/:user')
+class SharesController {
+  constructor(@Inject(ENGINE) private readonly engine: ChangingEngine) {}
+
+  @Post()
+  @Can(DocumentPolicy, 'list')
+  grant(@Param('id') id: string, @Param('user') user: string) {
+    return this.engine.grant(user, id);
+  }
+
+  @Delete()
+  @Can(DocumentPolicy, 'list')
+  revoke(@Param('id') id: string, @Param('user') user: string) {
+    return this.engine.revoke(user, id);
+  }
+}
+
 @Module({})
 export class AppModule {
-  static for({ engine, imports = [] }: Contender): DynamicModule {
+  static for({ engine, imports = [] }: Contender, changing = false): DynamicModule {
     return {
       module: AppModule,
       imports: [AuthorizationModule.forRoot(), ...imports],
-      controllers: [DocumentsController],
+      controllers: changing ? [DocumentsController, SharesController] : [DocumentsController],
       providers: [DocumentPolicy, { provide: ENGINE, useClass: engine }],
     };
   }

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@authzed/authzed-node": "^1.6.1",
+    "@casbin/redis-watcher": "^1.2.0",
     "@casl/ability": "^7.1.4",
     "@cerbos/grpc": "^0.29.4",
     "@nestjs/authorization": "^1.0.0",

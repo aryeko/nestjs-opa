@@ -5,4 +5,10 @@ export interface Engine {
   checkMany(user: string, documents: string[]): Promise<boolean[]>;
 }
 
+/** For the test in which permissions change. Both answer once the app would tell the user that it is done. */
+export interface ChangingEngine extends Engine {
+  grant(user: string, document: string): Promise<void>;
+  revoke(user: string, document: string): Promise<void>;
+}
+
 export const ENGINE = Symbol('ENGINE');

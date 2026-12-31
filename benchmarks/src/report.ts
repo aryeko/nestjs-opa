@@ -1,6 +1,8 @@
 /** Turns the raw results into tables. Every number is the median of the rounds, with the lowest and highest. */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
+import type { Change } from './changes.js';
+
 interface Phase {
   rate: number;
   achieved: number;
@@ -186,6 +188,63 @@ function syncTables(results: (SyncTiming | FaultResult)[]): string {
   ].join('\n\n');
 }
 
+interface ChangesResult {
+  contender: string;
+  size: number;
+  instances: number;
+  failed: number;
+  before: { p95: number };
+  during: { p95: number; p99: number; wrong: number };
+  changes: Change[];
+}
+
+function changesTables(results: ChangesResult[]): string {
+  const percentile = (values: number[], share: number) =>
+    [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * share))];
+  const groups = [...groupBy(results, (r) => r.contender)];
+  const outdated = (kind: Change['kind']) =>
+    table(
+      ['Contender', 'Changes', 'Followed by an outdated answer', 'p50', 'p95', 'Longest', 'Never right'],
+      groups.map(([name, runs]) => {
+        const changes = runs.flatMap((run) => run.changes.filter((change) => change.kind === kind));
+        const times = changes.map((change) => change.outdated);
+        const share = changes.filter((change) => change.outdated > 0).length / changes.length;
+        return [
+          name,
+          String(changes.length),
+          `${(share * 100).toFixed(0)}%`,
+          ms(percentile(times, 0.5)),
+          ms(percentile(times, 0.95)),
+          ms(Math.max(...times)),
+          String(changes.filter((change) => change.never).length),
+        ];
+      }),
+    );
+  return [
+    `## Changes, ${results[0].size.toLocaleString('en')} relationships and ${results[0].instances} app instances`,
+    '### How long a user still gets in after losing access, ms',
+    outdated('revoke'),
+    '### How long a user is still kept out after getting access, ms',
+    outdated('grant'),
+    '### Time per change, and p95 of other requests, ms',
+    table(
+      ['Contender', 'Change p50', 'Change p95', 'Requests before', 'Requests during', 'Wrong', 'Errors'],
+      groups.map(([name, runs]) => {
+        const took = runs.flatMap((run) => run.changes.map((change) => change.took));
+        return [
+          name,
+          ms(percentile(took, 0.5)),
+          ms(percentile(took, 0.95)),
+          spread(runs.map((run) => run.before.p95)),
+          spread(runs.map((run) => run.during.p95)),
+          String(runs.reduce((sum, run) => sum + run.during.wrong, 0)),
+          String(runs.reduce((sum, run) => sum + run.failed, 0)),
+        ];
+      }),
+    ),
+  ].join('\n\n');
+}
+
 export function writeReport(directory: string): string {
   const requests = read<RequestResult>(`${directory}/requests`);
   const instances = read<RequestResult>(`${directory}/instances`);
@@ -219,6 +278,8 @@ export function writeReport(directory: string): string {
         (runs) => String(median(runs.map(highestRate))),
       ),
     );
+  const changes = read<ChangesResult>(`${directory}/changes`);
+  if (changes.length) parts.push(changesTables(changes));
   if (sync.length) parts.push(syncTables(sync));
   const file = `${directory}/report.md`;
   writeFileSync(file, parts.join('\n\n') + '\n');

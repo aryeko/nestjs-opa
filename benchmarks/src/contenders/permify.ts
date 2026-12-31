@@ -7,7 +7,7 @@ const { CHECK_RESULT_ALLOWED } = grpc.base.CheckResult;
 const metadata = { schemaVersion: '', snapToken: '', depth: 50 };
 
 export class PermifyEngine implements Engine {
-  private readonly client = grpc.newClient({
+  protected readonly client = grpc.newClient({
     endpoint: permifyEndpoint,
     cert: null,
     pk: null,

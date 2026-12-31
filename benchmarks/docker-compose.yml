@@ -157,6 +157,16 @@ services:
     volumes:
       - ./schemas/opa:/policy:ro
 
+  # Tells the Casbin instances about changes.
+  redis:
+    image: redis:8.4-alpine
+    logging: *logging
+    cpuset: ${CPUS_ENGINE:-2}
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 1s
+      retries: 60
+
   app-1: &app
     image: node:24-slim
     logging: *logging
@@ -165,6 +175,7 @@ services:
     command: ['node', '--max-old-space-size=${APP_HEAP_MB:-4096}', 'dist/main.js']
     environment:
       CONTENDER: ${CONTENDER:-nestjs-spicedb}
+      CHANGING: ${CHANGING:-0}
       NODE_ENV: production
     volumes:
       - ..:/workspace:ro
@@ -194,6 +205,13 @@ services:
   tools:
     <<: *app
     cpuset: ${CPUS_TOOLS:-1}
+    command: ['true']
+    healthcheck: { disable: true }
+
+  # The users in the test in which permissions change.
+  visitors:
+    <<: *app
+    cpuset: ${CPUS_LOAD:-0}
     command: ['true']
     healthcheck: { disable: true }
 

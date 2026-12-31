@@ -37,9 +37,15 @@ const MAX_LEVELS = 20;
 
 /** Keeps every relationship in this app instance's memory. */
 export class CasbinEngine extends Database implements Engine, OnModuleInit {
-  private enforcer!: Enforcer;
+  protected enforcer!: Enforcer;
+  protected roles!: DefaultRoleManager;
 
   async onModuleInit() {
+    await this.load();
+  }
+
+  /** Loads everything, and only then replaces what the checks use. */
+  protected async load() {
     const edges = (await this.pool.query<{ a: string; b: string }>(EDGES)).rows;
     const roles = new DefaultRoleManager(MAX_LEVELS);
     const readOnly = () => Promise.reject(new Error('read only'));
@@ -52,13 +58,15 @@ export class CasbinEngine extends Database implements Engine, OnModuleInit {
       removePolicy: readOnly,
       removeFilteredPolicy: readOnly,
     };
-    this.enforcer = new Enforcer();
-    await this.enforcer.initWithModelAndAdapter(newModelFromString(MODEL));
-    this.enforcer.enableAutoBuildRoleLinks(false);
-    this.enforcer.setRoleManager(roles);
-    this.enforcer.setAdapter(adapter);
-    await adapter.loadPolicy(this.enforcer.getModel());
-    this.enforcer.getModel().model.get('g')!.get('g')!.rm = roles;
+    const enforcer = new Enforcer();
+    await enforcer.initWithModelAndAdapter(newModelFromString(MODEL));
+    enforcer.enableAutoBuildRoleLinks(false);
+    enforcer.setRoleManager(roles);
+    enforcer.setAdapter(adapter);
+    await adapter.loadPolicy(enforcer.getModel());
+    enforcer.getModel().model.get('g')!.get('g')!.rm = roles;
+    this.enforcer = enforcer;
+    this.roles = roles;
   }
 
   check(user: string, document: string) {
