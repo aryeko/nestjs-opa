@@ -279,7 +279,7 @@ export function writeReport(directory: string): string {
       ),
     );
   const changes = read<ChangesResult>(`${directory}/changes`);
-  if (changes.length) parts.push(changesTables(changes));
+  for (const [, runs] of groupBy(changes, (r) => `${r.size}-${r.instances}`)) parts.push(changesTables(runs));
   if (sync.length) parts.push(syncTables(sync));
   const file = `${directory}/report.md`;
   writeFileSync(file, parts.join('\n\n') + '\n');
