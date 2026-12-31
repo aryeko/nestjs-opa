@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" width="760" height="320" role="img" aria-label="One SpiceDB server handles fewer requests than most others" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13">
+  <text x="10" y="24" font-size="17" font-weight="600" fill="#efefef">One SpiceDB server handles fewer requests than most others</text>
+  <text x="10" y="46" fill="#9198a1">Highest requests per second with p99 under 50 ms, 4 app instances. 16,000 is the most we asked for.</text>
+  <text x="240" y="87" text-anchor="end" fill="#9198a1">Casbin</text>
+  <path d="M250 72h416.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-416.0z" fill="#5d646d"/>
+  <text x="678.0" y="87" fill="#efefef">16,000</text>
+  <text x="240" y="117" text-anchor="end" fill="#9198a1">Permify</text>
+  <path d="M250 102h416.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-416.0z" fill="#5d646d"/>
+  <text x="678.0" y="117" fill="#efefef">16,000</text>
+  <text x="240" y="147" text-anchor="end" fill="#9198a1">Hand-written SQL</text>
+  <path d="M250 132h416.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-416.0z" fill="#5d646d"/>
+  <text x="678.0" y="147" fill="#efefef">16,000</text>
+  <text x="240" y="177" text-anchor="end" fill="#9198a1">Cerbos</text>
+  <path d="M250 162h311.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-311.0z" fill="#5d646d"/>
+  <text x="573.0" y="177" fill="#efefef">12,000</text>
+  <text x="240" y="207" text-anchor="end" fill="#9198a1">OpenFGA, cached</text>
+  <path d="M250 192h153.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-153.5z" fill="#5d646d"/>
+  <text x="415.5" y="207" fill="#efefef">6,000</text>
+  <text x="240" y="237" text-anchor="end" fill="#9198a1">OpenFGA</text>
+  <path d="M250 222h74.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-74.8z" fill="#5d646d"/>
+  <text x="336.8" y="237" fill="#efefef">3,000</text>
+  <text x="240" y="267" text-anchor="end" fill="#efefef" font-weight="600">nestjs-spicedb</text>
+  <path d="M250 252h48.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-48.5z" fill="#338ced"/>
+  <text x="310.5" y="267" fill="#efefef" font-weight="600">2,000</text>
+  <text x="240" y="297" text-anchor="end" fill="#9198a1">CASL</text>
+  <path d="M250 282h9.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-9.1z" fill="#5d646d"/>
+  <text x="271.1" y="297" fill="#efefef">500</text>
+  <path d="M250 66V308" stroke="#4a4f57"/>
+</svg>
