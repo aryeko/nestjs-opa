@@ -1,4 +1,4 @@
-/** `pnpm charts` marks the best three in the tables of RESULTS.md, and draws SVG files from them for GitHub's light and dark themes. */
+/** `pnpm charts` groups the tables of RESULTS.md, marks the best three in each group, and draws SVG files from them for GitHub's light and dark themes. */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { argv } from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,8 @@ interface Bar {
   /** The number as the table has it, so that 2.30 stays 2.30. */
   label?: string;
   ours: boolean;
+  /** Set on the first bar of a group. */
+  heading?: string;
 }
 
 export interface Chart {
@@ -49,34 +51,68 @@ function table(markdown: string, heading: string): string[][] {
 
 const decimals = (cell: string) => /^\d+\.\d+/.exec(cell)?.[0];
 
-/** The tables to rank, with what is best in each column after the name. */
-const ranked: Record<string, ('low' | 'high')[]> = {
+/** Contenders only compete with others that work the same way, because each way suits different apps. */
+const groups: Record<string, string[]> = {
+  'Permission servers': [
+    'openfga',
+    'openfga-cached',
+    'permify',
+    'permify-cached',
+    'spicedb-raw',
+    'spicedb-raw-bulk',
+    'nestjs-spicedb',
+    'nestjs-spicedb-fresh',
+    'nestjs-spicedb-opa',
+  ],
+  'The app’s own database': ['sql', 'cerbos', 'casl'],
+  'A copy in each app’s memory': ['casbin'],
+};
+
+/** The tables by contender, with what is best in each column after the name. Columns without a rule get no medals. */
+const contenderTables: Record<string, ('low' | 'high')[]> = {
   'One check, ms per request': ['low', 'low', 'low', 'high'],
   'By depth, and a page of 50, p95 in ms': ['low', 'low', 'low', 'low'],
+  'Memory after the run, MiB': [],
   'p95 per check in ms, by number of relationships': ['low', 'low', 'low'],
+  'App memory in MiB, by number of relationships': [],
   'Highest rate with p99 under 50 ms, by app instances': ['high', 'high', 'high'],
 };
 const MEDALS = ['🥇', '🥈', '🥉'];
 
-/** Marks the best three of each column. Equal numbers share a place, and `none` doesn't compete. */
-export function withMedals(markdown: string): string {
+/** Marks the best three of each column within a group. Equal numbers share a place. */
+function withMedals(rows: string[][], columns: ('low' | 'high')[]): string[][] {
+  if (rows.length < 2) return rows;
+  return rows.map((row) =>
+    row.map((cell, c) => {
+      const best = columns[c - 1];
+      if (!best) return cell;
+      const own = parseFloat(cell);
+      const ahead = rows.filter((other) =>
+        best === 'low' ? parseFloat(other[c]) < own : parseFloat(other[c]) > own,
+      ).length;
+      return MEDALS[ahead] ? `${cell} ${MEDALS[ahead]}` : cell;
+    }),
+  );
+}
+
+/** Groups the tables by contender and gives the medals. Takes a new report as well as tables that already have them. */
+export function arrange(markdown: string): string {
   const lines = markdown.split('\n').map((line) => (line.startsWith('|') ? line.replace(/ *(🥇|🥈|🥉)/gu, '') : line));
-  for (const [heading, columns] of Object.entries(ranked)) {
-    const rows = table(lines.join('\n'), heading);
+  for (const [heading, columns] of Object.entries(contenderTables)) {
+    const all = table(lines.join('\n'), heading);
     const first = lines.findIndex((line, i) => i > lines.indexOf(`### ${heading}`) && line.startsWith('|')) + 2;
-    const competing = rows.filter(([name]) => name !== 'none');
-    rows.forEach((row, i) => {
-      if (!competing.includes(row)) return;
-      const cells = columns.map((best, c) => {
-        const own = parseFloat(row[c + 1]);
-        const ahead = competing.filter((other) => {
-          const value = parseFloat(other[c + 1]);
-          return best === 'low' ? value < own : value > own;
-        });
-        return [row[c + 1], MEDALS[ahead.length]].filter(Boolean).join(' ');
-      });
-      lines[first + i] = `| ${[row[0], ...cells, ...row.slice(columns.length + 1)].join(' | ')} |`;
-    });
+    const rows = all.filter(([name]) => !name.startsWith('**'));
+    const grouped = Object.entries(groups).flatMap(([group, members]) => [
+      [`**${group}**`, ...rows[0].slice(1).map(() => '')],
+      ...withMedals(
+        rows.filter(([name]) => members.includes(name)),
+        columns,
+      ),
+    ]);
+    const baseline = rows.filter(([name]) => name === 'none');
+    if (baseline.length + grouped.length - Object.keys(groups).length !== rows.length)
+      throw new Error(`"${heading}" has a contender without a group`);
+    lines.splice(first, all.length, ...[...baseline, ...grouped].map((row) => `| ${row.join(' | ')} |`));
   }
   return lines.join('\n');
 }
@@ -90,6 +126,17 @@ function contenderBars(rows: string[][], column: number): Bar[] {
       label: decimals(row[column]),
       ours: row[0] === 'nestjs-spicedb',
     }));
+}
+
+function groupedBars(rows: string[][], column: number, order: (a: Bar, b: Bar) => number): Bar[] {
+  return Object.entries(groups).flatMap(([heading, members]) =>
+    contenderBars(
+      rows.filter(([id]) => members.includes(id)),
+      column,
+    )
+      .sort(order)
+      .map((bar, i) => (i === 0 ? { ...bar, heading } : bar)),
+  );
 }
 
 export function charts(markdown: string): Chart[] {
@@ -114,19 +161,21 @@ export function charts(markdown: string): Chart[] {
       file: 'check',
       title: 'One check costs the same as with SpiceDB’s own client',
       subtitle: 'p95 in ms, with 1,000,000 relationships. Lower is better.',
-      bars: contenderBars(table(markdown, 'One check, ms per request'), 2).sort(quickest),
+      bars: groupedBars(table(markdown, 'One check, ms per request'), 2, quickest),
     },
     {
       file: 'page',
       title: 'A page of 50 takes less than half the time of OpenFGA or Permify',
       subtitle: 'p95 in ms for one request that checks 50 documents, with 1,000,000 relationships. Lower is better.',
-      bars: contenderBars(table(markdown, 'By depth, and a page of 50, p95 in ms'), 4).sort(quickest),
+      bars: groupedBars(table(markdown, 'By depth, and a page of 50, p95 in ms'), 4, quickest),
     },
     {
       file: 'rate',
-      title: 'One SpiceDB server handles fewer requests than most others',
+      title: 'One SpiceDB server handles fewer requests than OpenFGA or Permify',
       subtitle: 'Highest requests per second with p99 under 50 ms, 4 app instances. 16,000 is the most we asked for.',
-      bars: contenderBars(table(markdown, 'Highest rate with p99 under 50 ms, by app instances'), 3).sort(
+      bars: groupedBars(
+        table(markdown, 'Highest rate with p99 under 50 ms, by app instances'),
+        3,
         (a, b) => b.value - a.value,
       ),
     },
@@ -148,14 +197,19 @@ export function draw({ title, subtitle, bars }: Chart, theme: Theme): string {
   const first = 72;
   const step = 30;
   const peak = Math.max(...bars.map(({ value }) => value));
-  const bottom = first + bars.length * step;
-  const rows = bars.map(({ name, value, ours, label = value.toLocaleString('en') }, i) => {
-    const y = first + i * step;
+  let bottom = first;
+  const rows = bars.map(({ name, value, ours, heading, label = value.toLocaleString('en') }, i) => {
+    if (heading) bottom += i ? step + 8 : step;
+    const y = bottom;
+    bottom += step;
     const width = (value / peak) * longest;
     const r = Math.min(4, width);
     const shape = `M${left} ${y}h${(width - r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${20 - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${(width - r).toFixed(1)}z`;
     const weight = ours ? ' font-weight="600"' : '';
     return [
+      ...(heading
+        ? [`  <text x="10" y="${y - 12}" font-weight="600" fill="${color.text}">${escape(heading)}</text>`]
+        : []),
       `  <text x="${left - 10}" y="${y + 15}" text-anchor="end" fill="${ours ? color.text : color.quiet}"${weight}>${escape(name)}</text>`,
       ...(value ? [`  <path d="${shape}" fill="${ours ? color.ours : color.others}"/>`] : []),
       `  <text x="${(left + width + 8).toFixed(1)}" y="${y + 15}" fill="${color.text}"${weight}>${label}</text>`,
@@ -173,7 +227,7 @@ ${rows.join('\n')}
 if (argv[1] === fileURLToPath(import.meta.url)) {
   const root = new URL('../', import.meta.url);
   mkdirSync(new URL('charts', root), { recursive: true });
-  const results = withMedals(readFileSync(new URL('RESULTS.md', root), 'utf8'));
+  const results = arrange(readFileSync(new URL('RESULTS.md', root), 'utf8'));
   writeFileSync(new URL('RESULTS.md', root), results);
   for (const chart of charts(results))
     for (const theme of ['light', 'dark'] as const)
