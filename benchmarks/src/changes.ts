@@ -10,6 +10,7 @@
  * the change was confirmed. Meanwhile other users send requests at a fixed rate.
  */
 import { readFileSync } from 'node:fs';
+import { Agent, request } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createOutbox } from './contenders/changing.js';
@@ -45,12 +46,25 @@ const SLOW_MS = 200;
 
 let failed = 0;
 
+/** Not fetch, which gives up after 10 seconds: a full reload can keep an instance busy for longer. */
+const agent = new Agent({ keepAlive: true, maxSockets: 200 });
+function send(method: string, url: string, user: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    request(url, { method, agent, headers: { 'x-user': String(user) } }, (response) => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode!));
+      response.on('error', reject);
+    })
+      .on('error', reject)
+      .end();
+  });
+}
+
 async function ask(target: string, user: number, document: number): Promise<boolean | undefined> {
   try {
-    const response = await fetch(`${target}/documents/${document}`, { headers: { 'x-user': String(user) } });
-    await response.arrayBuffer();
-    if (response.status === 200) return true;
-    if (response.status === 403) return false;
+    const status = await send('GET', `${target}/documents/${document}`, user);
+    if (status === 200) return true;
+    if (status === 403) return false;
   } catch {
     // counted below
   }
@@ -63,7 +77,10 @@ class Visitor {
   private answers: Answer[] = [];
   private confirmedAt = Infinity;
   private expected = false;
+  /** When the last outdated answer was asked for. */
   private lastOutdated = 0;
+  /** Per instance, when its last answer was asked for. */
+  private readonly lastAnswered = new Map<string, number>();
   private stopped = false;
   private changing = false;
   private readonly loops: Promise<void>[];
@@ -82,7 +99,8 @@ class Visitor {
       const allowed = await ask(target, this.user, this.document);
       if (allowed !== undefined && sentAt >= this.confirmedAt) {
         this.answers.push({ sent: sentAt - this.confirmedAt, allowed });
-        if (allowed !== this.expected) this.lastOutdated = performance.now();
+        if (allowed !== this.expected) this.lastOutdated = Math.max(this.lastOutdated, sentAt);
+        this.lastAnswered.set(target, sentAt);
       }
       // Without a break around a change, and still often while an answer is outdated.
       const since = performance.now() - this.confirmedAt;
@@ -98,22 +116,28 @@ class Visitor {
     this.changing = true;
     await sleep(SLOW_MS + 50);
     const start = performance.now();
-    const response = await fetch(`${this.targets[instance]}/documents/${this.document}/viewers/${this.user}`, {
-      method: kind === 'grant' ? 'POST' : 'DELETE',
-      headers: { 'x-user': String(this.user) },
-    });
-    if (!response.ok) throw new Error(`${kind} failed with ${response.status}: ${await response.text()}`);
-    await response.arrayBuffer();
+    const url = `${this.targets[instance]}/documents/${this.document}/viewers/${this.user}`;
+    const status = await send(kind === 'grant' ? 'POST' : 'DELETE', url, this.user);
+    if (status >= 300) throw new Error(`${kind} failed with ${status}`);
     this.confirmedAt = performance.now();
     this.lastOutdated = this.confirmedAt;
     this.changing = false;
     while (
-      performance.now() - this.lastOutdated < QUIET_MS &&
-      performance.now() - this.confirmedAt < GIVE_UP_MS + QUIET_MS
-    )
+      // A busy instance may still owe an answer, so what counts is what it has answered.
+      Math.min(...this.targets.map((target) => this.lastAnswered.get(target) ?? 0)) - this.lastOutdated < QUIET_MS &&
+      this.lastOutdated - this.confirmedAt < GIVE_UP_MS
+    ) {
+      if (performance.now() - this.confirmedAt > 5 * GIVE_UP_MS) break; // an instance hardly answers
       await sleep(100);
+    }
     const outdated = outdatedFor(this.answers, this.expected);
-    return { kind, took: this.confirmedAt - start, outdated, never: outdated >= GIVE_UP_MS };
+    const waited = performance.now() - this.confirmedAt;
+    return {
+      kind,
+      took: this.confirmedAt - start,
+      outdated,
+      never: outdated >= GIVE_UP_MS || waited > 5 * GIVE_UP_MS,
+    };
   }
 
   async stop() {
@@ -142,12 +166,12 @@ async function others(targets: string[], rate: number, until: () => boolean) {
     const due = start + (i * 1000) / rate;
     if (due > performance.now()) await sleep(due - performance.now());
     const [user, document, expected] = pick(questions);
-    const request = ask(pick(targets), user, document).then((allowed) => {
+    const answered = ask(pick(targets), user, document).then((allowed) => {
       times.push(performance.now() - due);
       if (allowed !== undefined && allowed !== expected) wrong++;
-      pending.delete(request);
+      pending.delete(answered);
     });
-    pending.add(request);
+    pending.add(answered);
   }
   await Promise.all(pending);
   times.sort((a, b) => a - b);
