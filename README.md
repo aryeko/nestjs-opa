@@ -65,11 +65,14 @@ SpiceDB may answer from data that is a few seconds old, so a revoked grant can l
 
 ## Benchmarks
 
-We compared it with plain SQL, CASL, Casbin, Cerbos, OpenFGA and Permify in the same NestJS app, with 1,000,000 relationships:
+We compared it with other permission servers, OpenFGA and Permify, in the same NestJS app, with 1,000,000 relationships:
 
 - With SpiceDB down or an app killed, `nestjs-spicedb-sync` lost no changes. Writing to SpiceDB after the commit left thousands of wrong permissions.
-- A check takes 3.06 ms at p95, the same as SpiceDB's own client. SQL, Casbin and Cerbos are faster, and OpenFGA slightly.
-- A page of 50 checks takes 9.07 ms at p95, less than half the time of OpenFGA or Permify. SQL, Casbin and Cerbos are faster here too, and several others handle more requests per second.
+- A page of 50 checks takes 9.07 ms at p95, less than half the time of OpenFGA or Permify.
+- One check takes 3.06 ms at p95, the same as SpiceDB's own client. OpenFGA is slightly faster.
+- OpenFGA and Permify handle more requests per second.
+
+Plain SQL, Cerbos, CASL and Casbin are in the results too. They need no permission server, and all but CASL are faster. They [work differently](benchmarks/RESULTS.md#three-ways-to-check), so they suit other apps.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/charts/sync-dark.svg">
