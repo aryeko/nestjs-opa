@@ -1,4 +1,4 @@
-/** `pnpm charts` draws the tables of RESULTS.md as SVG files, for GitHub's light and dark themes. */
+/** `pnpm charts` marks the best three in the tables of RESULTS.md, and draws SVG files from them for GitHub's light and dark themes. */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { argv } from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -48,6 +48,38 @@ function table(markdown: string, heading: string): string[][] {
 }
 
 const decimals = (cell: string) => /^\d+\.\d+/.exec(cell)?.[0];
+
+/** The tables to rank, with what is best in each column after the name. */
+const ranked: Record<string, ('low' | 'high')[]> = {
+  'One check, ms per request': ['low', 'low', 'low', 'high'],
+  'By depth, and a page of 50, p95 in ms': ['low', 'low', 'low', 'low'],
+  'p95 per check in ms, by number of relationships': ['low', 'low', 'low'],
+  'Highest rate with p99 under 50 ms, by app instances': ['high', 'high', 'high'],
+};
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+/** Marks the best three of each column. Equal numbers share a place, and `none` doesn't compete. */
+export function withMedals(markdown: string): string {
+  const lines = markdown.split('\n').map((line) => (line.startsWith('|') ? line.replace(/ *(🥇|🥈|🥉)/gu, '') : line));
+  for (const [heading, columns] of Object.entries(ranked)) {
+    const rows = table(lines.join('\n'), heading);
+    const first = lines.findIndex((line, i) => i > lines.indexOf(`### ${heading}`) && line.startsWith('|')) + 2;
+    const competing = rows.filter(([name]) => name !== 'none');
+    rows.forEach((row, i) => {
+      if (!competing.includes(row)) return;
+      const cells = columns.map((best, c) => {
+        const own = parseFloat(row[c + 1]);
+        const ahead = competing.filter((other) => {
+          const value = parseFloat(other[c + 1]);
+          return best === 'low' ? value < own : value > own;
+        });
+        return [row[c + 1], MEDALS[ahead.length]].filter(Boolean).join(' ');
+      });
+      lines[first + i] = `| ${[row[0], ...cells, ...row.slice(columns.length + 1)].join(' | ')} |`;
+    });
+  }
+  return lines.join('\n');
+}
 
 function contenderBars(rows: string[][], column: number): Bar[] {
   return rows
@@ -141,7 +173,9 @@ ${rows.join('\n')}
 if (argv[1] === fileURLToPath(import.meta.url)) {
   const root = new URL('../', import.meta.url);
   mkdirSync(new URL('charts', root), { recursive: true });
-  for (const chart of charts(readFileSync(new URL('RESULTS.md', root), 'utf8')))
+  const results = withMedals(readFileSync(new URL('RESULTS.md', root), 'utf8'));
+  writeFileSync(new URL('RESULTS.md', root), results);
+  for (const chart of charts(results))
     for (const theme of ['light', 'dark'] as const)
       writeFileSync(new URL(`charts/${chart.file}-${theme}.svg`, root), draw(chart, theme));
 }
