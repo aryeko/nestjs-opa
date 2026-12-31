@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" width="760" height="410" role="img" aria-label="A page of 50 takes less than half the time of OpenFGA or Permify" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13">
+  <text x="10" y="24" font-size="17" font-weight="600" fill="#191919">A page of 50 takes less than half the time of OpenFGA or Permify</text>
+  <text x="10" y="46" fill="#59636e">p95 in ms for one request that checks 50 documents, with 1,000,000 relationships. Lower is better.</text>
+  <text x="240" y="87" text-anchor="end" fill="#59636e">Hand-written SQL</text>
+  <path d="M250 72h51.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-51.4z" fill="#b4b8bd"/>
+  <text x="313.4" y="87" fill="#191919">3.67</text>
+  <text x="240" y="117" text-anchor="end" fill="#59636e">Casbin</text>
+  <path d="M250 102h56.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-56.9z" fill="#b4b8bd"/>
+  <text x="318.9" y="117" fill="#191919">4.03</text>
+  <text x="240" y="147" text-anchor="end" fill="#59636e">Cerbos</text>
+  <path d="M250 132h117.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-117.5z" fill="#b4b8bd"/>
+  <text x="379.5" y="147" fill="#191919">8.04</text>
+  <text x="240" y="177" text-anchor="end" fill="#191919" font-weight="600">nestjs-spicedb</text>
+  <path d="M250 162h133.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-133.0z" fill="#257de0"/>
+  <text x="395.0" y="177" fill="#191919" font-weight="600">9.07</text>
+  <text x="240" y="207" text-anchor="end" fill="#59636e">CASL</text>
+  <path d="M250 192h140.3a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-140.3z" fill="#b4b8bd"/>
+  <text x="402.3" y="207" fill="#191919">9.55</text>
+  <text x="240" y="237" text-anchor="end" fill="#59636e">SpiceDB client</text>
+  <path d="M250 222h151.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-151.6z" fill="#b4b8bd"/>
+  <text x="413.6" y="237" fill="#191919">10.3</text>
+  <text x="240" y="267" text-anchor="end" fill="#59636e">OpenFGA</text>
+  <path d="M250 252h308.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-308.7z" fill="#b4b8bd"/>
+  <text x="570.7" y="267" fill="#191919">20.7</text>
+  <text x="240" y="297" text-anchor="end" fill="#59636e">nestjs-spicedb + OPA</text>
+  <path d="M250 282h323.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-323.8z" fill="#b4b8bd"/>
+  <text x="585.8" y="297" fill="#191919">21.7</text>
+  <text x="240" y="327" text-anchor="end" fill="#59636e">Permify, bigger cache</text>
+  <path d="M250 312h352.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-352.5z" fill="#b4b8bd"/>
+  <text x="614.5" y="327" fill="#191919">23.6</text>
+  <text x="240" y="357" text-anchor="end" fill="#59636e">Permify</text>
+  <path d="M250 342h352.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-352.5z" fill="#b4b8bd"/>
+  <text x="614.5" y="357" fill="#191919">23.6</text>
+  <text x="240" y="387" text-anchor="end" fill="#59636e">OpenFGA, cached</text>
+  <path d="M250 372h416.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-416.0z" fill="#b4b8bd"/>
+  <text x="678.0" y="387" fill="#191919">27.8</text>
+  <path d="M250 66V398" stroke="#c8c8c8"/>
+</svg>

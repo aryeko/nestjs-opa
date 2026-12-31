@@ -6,6 +6,11 @@ Measured on 30 December 2026 with version 0.1.1 of the packages. [The README](RE
 
 `nestjs-spicedb-sync` keeps permissions right when things fail. `nestjs-spicedb` is fast, but it isn't the fastest.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/sync-dark.svg">
+  <img src="charts/sync-light.svg" alt="Wrong permissions left after 6 runs of each failure. SpiceDB down: 4,830 when written after the commit, 0 with nestjs-spicedb-sync. App killed: 20 and 0.">
+</picture>
+
 **Where it does well**
 
 - **No lost changes.** In 12 runs with SpiceDB down or an app killed, SpiceDB ended up matching the database every time. Writing to SpiceDB after the commit left 4,850 wrong permissions in the same tests.
@@ -38,6 +43,11 @@ The tables show the median, with the lowest and highest round in brackets.
 
 ### One check, ms per request
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/check-dark.svg">
+  <img src="charts/check-light.svg" alt="p95 for one check, in ms: Casbin 0.81, SQL 1.14, Cerbos 2.30, OpenFGA 2.88, SpiceDB client 3.05, nestjs-spicedb 3.06, OpenFGA cached 3.15, Permify with a bigger cache 3.16, Permify 3.65, nestjs-spicedb with OPA 3.86, CASL 4.66.">
+</picture>
+
 | Contender            | p50                 | p95                 | p99                 | Highest rate with p99 under 50 ms | Errors |
 | -------------------- | ------------------- | ------------------- | ------------------- | --------------------------------- | ------ |
 | none                 | 0.26 (0.23 to 0.27) | 0.64 (0.60 to 0.67) | 1.25 (1.14 to 1.41) | 8000                              | 0      |
@@ -58,6 +68,11 @@ The tables show the median, with the lowest and highest round in brackets.
 8000 is the highest rate this test asks for, so contenders that reached it may go higher.
 
 ### By depth, and a page of 50, p95 in ms
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/page-dark.svg">
+  <img src="charts/page-light.svg" alt="p95 for a page of 50 checks, in ms: SQL 3.67, Casbin 4.03, Cerbos 8.04, nestjs-spicedb 9.07, CASL 9.55, SpiceDB client 10.3, OpenFGA 20.7, nestjs-spicedb with OPA 21.7, Permify 23.6 with either cache, OpenFGA cached 27.8.">
+</picture>
 
 | Contender            | 1 folder            | 3 folders           | 10 folders          | Page of 50          |
 | -------------------- | ------------------- | ------------------- | ------------------- | ------------------- |
@@ -128,6 +143,11 @@ Casbin is fast because each app instance holds every relationship in its own mem
 | sql            | 83     | 84      | 84        |
 
 ### Highest rate with p99 under 50 ms, by app instances
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/rate-dark.svg">
+  <img src="charts/rate-light.svg" alt="Highest requests per second with 4 app instances: Casbin, SQL and Permify 16,000, Cerbos 12,000, OpenFGA cached 6,000, OpenFGA 3,000, nestjs-spicedb 2,000, CASL 500.">
+</picture>
 
 | Contender      | 1    | 2     | 4     |
 | -------------- | ---- | ----- | ----- |

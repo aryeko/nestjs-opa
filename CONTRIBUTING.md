@@ -26,7 +26,7 @@ Stop each stack with `docker compose -f <file> down -v`.
 | Getting started guide           | `docker compose -f examples/getting-started/docker-compose.yml up -d --wait`     | `pnpm -F getting-started e2e`     |
 | Sample app, with OPA            | `docker compose -f examples/smarthome-api/docker-compose.yml up -d --wait`       | `pnpm -F smarthome-api e2e`       |
 
-[`benchmarks`](benchmarks) has its own README. Results from another machine or version replace all of [the published ones](benchmarks/RESULTS.md), so that one page never mixes two setups.
+[`benchmarks`](benchmarks) has its own README. Results from another machine or version replace all of [the published ones](benchmarks/RESULTS.md), so that one page never mixes two setups. Then run `pnpm -F benchmarks charts`.
 
 The code in [the guide](docs/getting-started.md) is the code in `examples/getting-started`, and a test checks that they match. Change both.
 

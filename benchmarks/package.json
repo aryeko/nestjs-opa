@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src test && tsc -p tsconfig.json",
     "test": "vitest run",
-    "bench": "node dist/run.js"
+    "bench": "node dist/run.js",
+    "charts": "tsc -p tsconfig.build.json && node dist/charts.js"
   },
   "dependencies": {
     "@authzed/authzed-node": "^1.6.1",

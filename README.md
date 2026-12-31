@@ -71,6 +71,16 @@ We compared it with plain SQL, CASL, Casbin, Cerbos, OpenFGA and Permify in the 
 - A check takes 3.06 ms at p95, the same as SpiceDB's own client. SQL, Casbin and Cerbos are faster, and OpenFGA slightly.
 - A page of 50 checks takes 9.07 ms at p95, less than half the time of OpenFGA or Permify. SQL, Casbin and Cerbos are faster here too, and several others handle more requests per second.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/charts/sync-dark.svg">
+  <img src="benchmarks/charts/sync-light.svg" alt="Wrong permissions left after 6 runs of each failure. SpiceDB down: 4,830 when written after the commit, 0 with nestjs-spicedb-sync. App killed: 20 and 0.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/charts/page-dark.svg">
+  <img src="benchmarks/charts/page-light.svg" alt="p95 for a page of 50 checks, in ms: SQL 3.67, Casbin 4.03, Cerbos 8.04, nestjs-spicedb 9.07, CASL 9.55, SpiceDB client 10.3, OpenFGA 20.7, nestjs-spicedb with OPA 21.7, Permify 23.6 with either cache, OpenFGA cached 27.8.">
+</picture>
+
 [All results](benchmarks/RESULTS.md), including where others do better, and [how to run it](benchmarks).
 
 ## Is it for you?
