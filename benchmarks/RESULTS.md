@@ -31,11 +31,11 @@ Measured on 30 and 31 December 2026 with version 0.1.1 of the packages. [The REA
 
 The contenders don't all solve the same problem, so compare them within their group first.
 
-| Group                       | Contenders                | Where the relationships are                   | What to know                                                                                                                      |
-| --------------------------- | ------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Permission servers          | SpiceDB, OpenFGA, Permify | In a server that any number of apps can share | The app must send every change to the server, which is what `nestjs-spicedb-sync` does. Answers from a cache can be slightly old. |
-| The app's own database      | SQL, Cerbos, CASL         | In the app's own tables, read for each check  | Always up to date, with nothing to keep in sync. Other apps need access to the same tables.                                       |
-| A copy in each app's memory | Casbin                    | In the memory of every app instance           | A check needs no network at all. Each instance must learn about every change, and hold everything.                                |
+| Group                       | Contenders                | Where the relationships are                   | What to know                                                                                                                           |
+| --------------------------- | ------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Permission servers          | SpiceDB, OpenFGA, Permify | In a server that any number of apps can share | The app must send every change to the server, which is what `nestjs-spicedb-sync` does. Answers from a cache can be a few seconds old. |
+| The app's own database      | SQL, Cerbos, CASL         | In the app's own tables, read for each check  | Always up to date, with nothing to keep in sync. Other apps need access to the same tables.                                            |
+| A copy in each app's memory | Casbin                    | In the memory of every app instance           | A check needs no network at all. Each instance must learn about every change, and hold everything.                                     |
 
 **Casbin's speed is a best case.** In the speed tests it loads every relationship once, when the app starts, and never again. A real app has to tell every instance about each change. [With Casbin's own Redis watcher](#when-permissions-change), which reloads everything, a user still got in for up to 6.5 seconds after losing access, and other requests took seconds. With hand-written messages for each change, there was no delay.
 
@@ -49,7 +49,7 @@ The times were measured at 200 checks per second, and 20 per second for pages. T
 
 SpiceDB 1.58.0, OpenFGA 1.23.1, Permify 1.7.6, Cerbos 0.58.0, OPA 1.22.4, Postgres 17 and Node 24. Requests and scale ran on commit `a11ba34`, and sync on `b17c23a`, both in [#23](https://github.com/aryeko/nestjs-spicedb/pull/23). The test with changing permissions ran on `bc418cd`, in [#26](https://github.com/aryeko/nestjs-spicedb/pull/26).
 
-A macOS process used about 70% of one core during all runs. The rounds agree closely, so it had no visible effect. [What this can't show](README.md#what-it-cant-show) applies too: one machine, almost no network delay and no clusters.
+A macOS process used about 60 to 70% of one core during all runs, so it affected every contender alike. [What this can't show](README.md#what-it-cant-show) applies too: one machine, almost no network delay and no clusters.
 
 The tables show the median, with the lowest and highest round in brackets. 🥇, 🥈 and 🥉 mark the best three medians of each group, in each column for speed and rate. Equal numbers share a place. Casbin is alone in its group, and `none` lets everyone in, so they get no medals. Where the ranges overlap, the order could change in another run.
 
@@ -258,7 +258,7 @@ An answer is outdated if its request was sent after the app confirmed the change
 
 - **`nestjs-spicedb`** reads a snapshot that SpiceDB keeps for a few seconds, which is its default and [can be turned off](../packages/nestjs-spicedb/README.md#freshness).
 - **`nestjs-spicedb-fresh`** has it turned off with `fullyConsistent`. What remains is the moment between the commit, when the app confirms, and the sync that follows.
-- **OpenFGA and Permify** get the change before the app confirms, so without a cache there is nothing to wait for. If the app dies between the commit and that write, the change is lost. This test made nothing fail.
+- **OpenFGA and Permify** get the change before the app confirms. Permify then showed no delay with either size of its cache, which is always on. OpenFGA's cache is off by default, and keeps old answers for seconds when it is on. If the app dies between the commit and that write, the change is lost. This test made nothing fail.
 - **`casbin-reload`** loads all relationships again after each change. That blocks the app, so other requests took 3,940 ms at p95 instead of 2.71 ms.
 - **`casbin-messages`** sends only the change, with code that isn't part of Casbin. An instance that misses a message stays wrong, which this test didn't try.
 
