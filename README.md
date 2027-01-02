@@ -71,6 +71,7 @@ We compared it with other permission servers, OpenFGA and Permify, in the same N
 - A page of 50 checks takes 9.07 ms at p95, less than half the time of OpenFGA or Permify.
 - One check takes 3.06 ms at p95, the same as SpiceDB's own client. OpenFGA is slightly faster.
 - OpenFGA and Permify handle more requests per second.
+- After losing access, a user still got in for up to 5.3 seconds with our defaults, and for 13 ms at most with [`fullyConsistent`](packages/nestjs-spicedb/README.md#freshness). Permify showed no delay, and neither did OpenFGA without its cache.
 
 Plain SQL, Cerbos, CASL and Casbin are in the results too. They need no permission server, and all but CASL are faster. They [work differently](benchmarks/RESULTS.md#three-ways-to-check), so they suit other apps.
 

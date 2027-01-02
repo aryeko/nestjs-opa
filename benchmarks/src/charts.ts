@@ -34,6 +34,14 @@ const names: Record<string, string> = {
   'nestjs-spicedb-opa': 'nestjs-spicedb + OPA',
 };
 
+/** The setups that only the test with changing permissions has, or that matter only there. */
+const changingNames: Record<string, string> = {
+  ...names,
+  'nestjs-spicedb-fresh': 'nestjs-spicedb, fullyConsistent',
+  'casbin-messages': 'Casbin, message per change',
+  'casbin-reload': 'Casbin, full reload',
+};
+
 /** The rows of the first table under a heading. */
 function table(markdown: string, heading: string): string[][] {
   const lines = markdown.split('\n');
@@ -65,7 +73,7 @@ const groups: Record<string, string[]> = {
     'nestjs-spicedb-opa',
   ],
   'The app’s own database': ['sql', 'cerbos', 'casl'],
-  'A copy in each app’s memory': ['casbin'],
+  'A copy in each app’s memory': ['casbin', 'casbin-messages', 'casbin-reload'],
 };
 
 /** The tables by contender, with what is best in each column after the name. Columns without a rule get no medals. */
@@ -76,6 +84,9 @@ const contenderTables: Record<string, ('low' | 'high')[]> = {
   'p95 per check in ms, by number of relationships': ['low', 'low', 'low'],
   'App memory in MiB, by number of relationships': [],
   'Highest rate with p99 under 50 ms, by app instances': ['high', 'high', 'high'],
+  'How long a user still gets in after losing access, ms': [],
+  'How long a user is still kept out after getting access, ms': [],
+  'Time per change, and p95 of other requests, ms': [],
 };
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -117,22 +128,23 @@ export function arrange(markdown: string): string {
   return lines.join('\n');
 }
 
-function contenderBars(rows: string[][], column: number): Bar[] {
+function contenderBars(rows: string[][], column: number, labels: Record<string, string>): Bar[] {
   return rows
-    .filter(([id]) => names[id])
+    .filter(([id]) => labels[id])
     .map((row) => ({
-      name: names[row[0]],
+      name: labels[row[0]],
       value: parseFloat(row[column]),
       label: decimals(row[column]),
-      ours: row[0] === 'nestjs-spicedb',
+      ours: ['nestjs-spicedb', 'nestjs-spicedb-fresh'].includes(row[0]),
     }));
 }
 
-function groupedBars(rows: string[][], column: number, order: (a: Bar, b: Bar) => number): Bar[] {
+function groupedBars(rows: string[][], column: number, order: (a: Bar, b: Bar) => number, labels = names): Bar[] {
   return Object.entries(groups).flatMap(([heading, members]) =>
     contenderBars(
       rows.filter(([id]) => members.includes(id)),
       column,
+      labels,
     )
       .sort(order)
       .map((bar, i) => (i === 0 ? { ...bar, heading } : bar)),
@@ -149,6 +161,12 @@ export function charts(markdown: string): Chart[] {
     { name: `${label}: write after commit`, value: wrong(failure, 'after-commit'), ours: false },
     { name: `${label}: nestjs-spicedb-sync`, value: wrong(failure, 'outbox'), ours: true },
   ];
+  const outdated = (rows: string[][]): Bar[] =>
+    groupedBars(rows, 5, quickest, changingNames).map((bar) => ({
+      ...bar,
+      label: undefined,
+      value: Math.round(bar.value),
+    }));
   const quickest = (a: Bar, b: Bar) => a.value - b.value;
   return [
     {
@@ -178,6 +196,12 @@ export function charts(markdown: string): Chart[] {
         3,
         (a, b) => b.value - a.value,
       ),
+    },
+    {
+      file: 'changes',
+      title: 'How long a user still gets in after losing access',
+      subtitle: 'Longest time in ms, with 1,000,000 relationships and 4 app instances. Lower is better.',
+      bars: outdated(table(markdown, 'How long a user still gets in after losing access, ms')),
     },
   ];
 }
