@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 456" width="760" height="456" role="img" aria-label="How long a user still gets in after losing access" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13">
+  <text x="10" y="24" font-size="17" font-weight="600" fill="#efefef">How long a user still gets in after losing access</text>
+  <text x="10" y="46" fill="#9198a1">Longest time in ms, with 1,000,000 relationships and 4 app instances. Lower is better.</text>
+  <text x="10" y="90" font-weight="600" fill="#efefef">Permission servers</text>
+  <text x="240" y="117" text-anchor="end" fill="#9198a1">OpenFGA</text>
+  <text x="258.0" y="117" fill="#efefef">0</text>
+  <text x="240" y="147" text-anchor="end" fill="#9198a1">Permify</text>
+  <text x="258.0" y="147" fill="#efefef">0</text>
+  <text x="240" y="177" text-anchor="end" fill="#9198a1">Permify, bigger cache</text>
+  <text x="258.0" y="177" fill="#efefef">0</text>
+  <text x="240" y="207" text-anchor="end" fill="#efefef" font-weight="600">nestjs-spicedb, fullyConsistent</text>
+  <path d="M250 192h0.0a0.7142857142857143 0.7142857142857143 0 0 1 0.7142857142857143 0.7142857142857143v18.571428571428573a0.7142857142857143 0.7142857142857143 0 0 1 -0.7142857142857143 0.7142857142857143h-0.0z" fill="#338ced"/>
+  <text x="258.7" y="207" fill="#efefef" font-weight="600">13</text>
+  <text x="240" y="237" text-anchor="end" fill="#efefef" font-weight="600">nestjs-spicedb</text>
+  <path d="M250 222h288.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-288.7z" fill="#338ced"/>
+  <text x="550.7" y="237" fill="#efefef" font-weight="600">5,328</text>
+  <text x="240" y="267" text-anchor="end" fill="#9198a1">OpenFGA, cached</text>
+  <path d="M250 252h416.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-416.0z" fill="#5d646d"/>
+  <text x="678.0" y="267" fill="#efefef">7,644</text>
+  <text x="10" y="308" font-weight="600" fill="#efefef">The app’s own database</text>
+  <text x="240" y="335" text-anchor="end" fill="#9198a1">Hand-written SQL</text>
+  <text x="258.0" y="335" fill="#efefef">0</text>
+  <text x="10" y="376" font-weight="600" fill="#efefef">A copy in each app’s memory</text>
+  <text x="240" y="403" text-anchor="end" fill="#9198a1">Casbin, message per change</text>
+  <text x="258.0" y="403" fill="#efefef">0</text>
+  <text x="240" y="433" text-anchor="end" fill="#9198a1">Casbin, full reload</text>
+  <path d="M250 418h352.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-352.8z" fill="#5d646d"/>
+  <text x="614.8" y="433" fill="#efefef">6,493</text>
+  <path d="M250 66V444" stroke="#4a4f57"/>
+</svg>
